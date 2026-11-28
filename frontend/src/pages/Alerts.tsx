@@ -33,7 +33,7 @@ export function Alerts() {
   const [alerts, setAlerts] = useState<AlertResponse[]>([])
   const [rates, setRates] = useState<{ base: string; quote: string; rate: number }[]>([])
   const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState<number | null>(null)
+  const [saving, setSaving] = useState<number | string | null>(null)
   const [deleting, setDeleting] = useState<number | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [editingAlert, setEditingAlert] = useState<AlertResponse | null>(null)
