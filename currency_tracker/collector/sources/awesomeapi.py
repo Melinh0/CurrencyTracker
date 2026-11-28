@@ -9,7 +9,6 @@ from decimal import Decimal
 from datetime import datetime
 
 from .base import BaseSource, ExchangeRate, CollectionResult, RateType
-from currency_tracker.config.settings import get_settings
 
 
 class AwesomeAPISource(BaseSource):

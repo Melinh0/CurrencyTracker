@@ -1,22 +1,21 @@
 # Core
 pydantic>=2.5
 pydantic-settings>=2.1
-python-dotenv>=1.0
 pyyaml>=6.0
 
 # Async & HTTP
 httpx>=0.26
-aiohttp>=3.9
-websockets>=12.0
 
 # Data Processing
 pandas>=2.1
 numpy>=1.26
-polars>=0.19
+
+# Technical analysis / data sources
+ta>=0.11
+yfinance>=0.2.40
 
 # Database
 sqlalchemy>=2.0
-alembic>=1.13
 asyncpg>=0.29
 influxdb-client>=1.38
 redis>=5.0
@@ -36,19 +35,5 @@ fastapi>=0.108
 uvicorn>=0.25
 fastapi-cache2>=0.2
 
-# Dashboard
-streamlit>=1.30
-plotly>=5.18
-
-# Scheduling
-apscheduler>=3.10
-celery>=5.3
-
 # Monitoring
-prometheus-client>=0.19
 structlog>=24.1
-
-# Utils
-tenacity>=8.2
-python-dateutil>=2.8
-pytz>=2024.1

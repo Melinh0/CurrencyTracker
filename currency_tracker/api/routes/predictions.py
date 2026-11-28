@@ -4,7 +4,6 @@
 
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status, BackgroundTasks
-from pydantic import BaseModel
 
 from currency_tracker.api.schemas import (
     PredictionRequest,
@@ -12,13 +11,11 @@ from currency_tracker.api.schemas import (
     TrainingRequest,
     TrainingResponse,
     ModelResponse,
-    ErrorResponse
 )
 from currency_tracker.ml.prediction.service import prediction_service
 from currency_tracker.ml.training.pipeline import train_currency_model
 from currency_tracker.storage.repository import RateRepository
 from currency_tracker.api.dependencies import get_rate_repo
-from currency_tracker.config.settings import get_settings
 
 router = APIRouter(prefix="/predictions", tags=["Predictions"])
 

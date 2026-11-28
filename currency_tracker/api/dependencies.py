@@ -2,13 +2,11 @@
 # CurrencyTracker - API Dependencies
 # ============================================
 
-from functools import lru_cache
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from currency_tracker.storage.repository import RateRepository
 from currency_tracker.storage.influxdb_client import InfluxDBClient
-from currency_tracker.config.settings import get_settings
 
 # Instâncias globais (singleton)
 _rate_repo: RateRepository = None

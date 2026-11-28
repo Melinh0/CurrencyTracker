@@ -3,8 +3,6 @@
 # ============================================
 
 from datetime import datetime
-from decimal import Decimal
-from typing import Optional, List
 from sqlalchemy import (
     Column, Integer, String, Numeric, DateTime, Index,
     ForeignKey, UniqueConstraint, Text, Boolean, Enum as SQLEnum

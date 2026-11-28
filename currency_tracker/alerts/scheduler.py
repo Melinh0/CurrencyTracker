@@ -6,7 +6,7 @@ import asyncio
 import signal
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import List, Dict, Optional
+from typing import List, Dict
 import structlog
 
 from currency_tracker.storage.repository import RateRepository

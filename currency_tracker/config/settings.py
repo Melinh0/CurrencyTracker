@@ -96,7 +96,6 @@ class SchedulerSettings(BaseSettings):
 
 class FeatureFlags(BaseSettings):
     """Feature Flags"""
-    enable_websocket_collector: bool = Field(default=False, alias="ENABLE_WEBSOCKET_COLLECTOR")
     enable_ml_predictions: bool = Field(default=True, alias="ENABLE_ML_PREDICTIONS")
     enable_alerts: bool = Field(default=True, alias="ENABLE_ALERTS")
     enable_dashboard: bool = Field(default=True, alias="ENABLE_DASHBOARD")

@@ -4,5 +4,6 @@ from .exchangerate import ExchangeRateAPISource
 from .alphavantage import AlphaVantageSource, AVFunction
 from .bcb import BCBSource
 from .yahoo import YahooFinanceSource
-from .twelvedata import TwelveDataSource, WSMessage
-__all__ = ['BaseSource', 'ExchangeRate', 'CollectionResult', 'RateType', 'AwesomeAPISource', 'ExchangeRateAPISource', 'AlphaVantageSource', 'AVFunction', 'BCBSource', 'YahooFinanceSource', 'TwelveDataSource', 'WSMessage']
+from .twelvedata import TwelveDataSource
+
+__all__ = ['BaseSource', 'ExchangeRate', 'CollectionResult', 'RateType', 'AwesomeAPISource', 'ExchangeRateAPISource', 'AlphaVantageSource', 'AVFunction', 'BCBSource', 'YahooFinanceSource', 'TwelveDataSource']

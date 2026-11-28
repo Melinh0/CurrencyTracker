@@ -5,13 +5,11 @@
 # Suporta: moedas, criptomoedas, ações, índices
 
 import yfinance as yf
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 from decimal import Decimal
-from datetime import datetime, timedelta
-import pandas as pd
+from datetime import datetime
 
 from .base import BaseSource, ExchangeRate, CollectionResult, RateType
-from currency_tracker.config.settings import get_settings
 
 
 class YahooFinanceSource(BaseSource):

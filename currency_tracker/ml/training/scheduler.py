@@ -4,9 +4,8 @@
 
 import asyncio
 import signal
-import sys
 from datetime import datetime, timedelta
-from typing import List, Dict, Optional
+from typing import List, Dict
 import structlog
 
 from currency_tracker.ml.training.pipeline import TrainingPipeline, TrainingConfig

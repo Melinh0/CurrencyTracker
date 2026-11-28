@@ -3,10 +3,8 @@
 # ============================================
 
 from datetime import datetime
-from decimal import Decimal
-from typing import List, Optional, Dict, Any, AsyncGenerator
+from typing import List, Optional, Dict, Any
 from influxdb_client import InfluxDBClient as InfluxClient, Point, WriteOptions
-from influxdb_client.client.write_api import SYNCHRONOUS, ASYNCHRONOUS
 from influxdb_client.client.query_api import QueryApi
 import structlog
 

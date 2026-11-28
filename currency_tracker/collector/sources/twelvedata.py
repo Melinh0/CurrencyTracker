@@ -1,35 +1,20 @@
 # ============================================
 # CurrencyTracker - Twelve Data Source
 # ============================================
-# WebSocket para dados em tempo real
 # Documentação: https://twelvedata.com/docs
 # Requer API key: https://twelvedata.com/apikey
 
 import json
-import asyncio
-import websockets
 import httpx
-from typing import List, Dict, Any, Optional, Callable, Set
+from typing import List, Dict, Any, Optional
 from decimal import Decimal
 from datetime import datetime
-from dataclasses import dataclass, field
 
 from .base import BaseSource, ExchangeRate, CollectionResult, RateType
-from currency_tracker.config.settings import get_settings
-
-
-@dataclass
-class WSMessage:
-    """Mensagem recebida do WebSocket"""
-    symbol: str
-    price: Decimal
-    timestamp: datetime
-    volume: Optional[Decimal] = None
-    raw: Dict = field(default_factory=dict)
 
 
 class TwelveDataSource(BaseSource):
-    """Fonte de dados da Twelve Data (REST + WebSocket)"""
+    """Fonte de dados da Twelve Data (REST)"""
 
     def __init__(self, api_key: str = "", timeout: float = 30.0):
         super().__init__(
@@ -39,13 +24,7 @@ class TwelveDataSource(BaseSource):
             timeout=timeout,
             rate_limit=8  # 8 req/s
         )
-        self.ws_url = "wss://ws.twelvedata.com/v1/quotes/price"
         self.client = httpx.AsyncClient(timeout=timeout)
-        self._ws_connection: Optional[websockets.WebSocketClientProtocol] = None
-        self._ws_task: Optional[asyncio.Task] = None
-        self._subscriptions: Set[str] = set()
-        self._callbacks: List[Callable[[WSMessage], None]] = []
-        self._running = False
 
     async def fetch_rates(self, base: str, quotes: List[str]) -> CollectionResult:
         """Busca taxas via REST API (price endpoint)"""
@@ -133,125 +112,6 @@ class TwelveDataSource(BaseSource):
         return []
 
     # ============================================
-    # WebSocket Methods
-    # ============================================
-
-    async def connect_websocket(self) -> bool:
-        """Conecta ao WebSocket da Twelve Data"""
-        if not self.api_key:
-            return False
-
-        try:
-            self._ws_connection = await websockets.connect(
-                f"{self.ws_url}?apikey={self.api_key}",
-                ping_interval=20,
-                ping_timeout=10
-            )
-            self._running = True
-            self._ws_task = asyncio.create_task(self._ws_listener())
-            return True
-        except Exception:
-            return False
-
-    async def disconnect_websocket(self):
-        """Desconecta do WebSocket"""
-        self._running = False
-        if self._ws_task:
-            self._ws_task.cancel()
-            try:
-                await self._ws_task
-            except asyncio.CancelledError:
-                pass
-        if self._ws_connection:
-            await self._ws_connection.close()
-            self._ws_connection = None
-
-    async def _ws_listener(self):
-        """Loop de escuta do WebSocket"""
-        try:
-            async for message in self._ws_connection:
-                if not self._running:
-                    break
-                await self._handle_ws_message(message)
-        except websockets.exceptions.ConnectionClosed:
-            pass
-        except Exception:
-            pass
-
-    async def _handle_ws_message(self, message: str):
-        """Processa mensagem do WebSocket"""
-        try:
-            data = json.loads(message)
-
-            # Formato: {"event": "price", "symbol": "USD/BRL", "price": "5.20", "timestamp": 1705320000}
-            if data.get("event") == "price":
-                symbol = data.get("symbol", "")
-                price_str = data.get("price", "")
-                timestamp_ms = data.get("timestamp", 0)
-
-                if symbol and price_str:
-                    price = Decimal(str(price_str))
-                    timestamp = datetime.fromtimestamp(timestamp_ms / 1000) if timestamp_ms else datetime.utcnow()
-
-                    # Parse symbol: "USD/BRL" -> base="USD", quote="BRL"
-                    parts = symbol.split("/")
-                    if len(parts) == 2:
-                        base, quote = parts
-                        # Normaliza para base=BRL se necessário
-                        if base == "BRL":
-                            price = Decimal("1") / price
-                            base, quote = quote, base
-
-                        msg = WSMessage(
-                            symbol=symbol,
-                            price=price,
-                            timestamp=timestamp,
-                            raw=data
-                        )
-                        # Notifica callbacks
-                        for callback in self._callbacks:
-                            try:
-                                callback(msg)
-                            except Exception:
-                                pass
-
-        except Exception:
-            pass
-
-    def subscribe(self, symbols: List[str]):
-        """Inscreve em símbolos no WebSocket"""
-        if not self._ws_connection:
-            return
-
-        # Formato: {"action": "subscribe", "params": {"symbols": "USD/BRL,EUR/BRL"}}
-        symbols_str = ",".join(symbols)
-        message = json.dumps({
-            "action": "subscribe",
-            "params": {"symbols": symbols_str}
-        })
-
-        asyncio.create_task(self._ws_connection.send(message))
-        self._subscriptions.update(symbols)
-
-    def unsubscribe(self, symbols: List[str]):
-        """Remove inscrição de símbolos"""
-        if not self._ws_connection:
-            return
-
-        symbols_str = ",".join(symbols)
-        message = json.dumps({
-            "action": "unsubscribe",
-            "params": {"symbols": symbols_str}
-        })
-
-        asyncio.create_task(self._ws_connection.send(message))
-        self._subscriptions.difference_update(symbols)
-
-    def on_price_update(self, callback: Callable[[WSMessage], None]):
-        """Registra callback para atualizações de preço"""
-        self._callbacks.append(callback)
-
-    # ============================================
     # REST API Additional Methods
     # ============================================
 
@@ -321,7 +181,6 @@ class TwelveDataSource(BaseSource):
         return rates
 
     async def close(self):
-        await self.disconnect_websocket()
         await self.client.aclose()
 
     async def __aenter__(self):

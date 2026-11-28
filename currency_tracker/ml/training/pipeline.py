@@ -13,9 +13,7 @@ import json
 import os
 
 from currency_tracker.ml.features.engineering import FeatureEngineer, FeatureConfig, create_lagged_dataset
-from currency_tracker.ml.models.registry import (
-    ModelFactory, ModelConfig, BaseModel, EnsembleModel
-)
+from currency_tracker.ml.models.registry import ModelFactory, ModelConfig, EnsembleModel
 from currency_tracker.storage.repository import RateRepository
 from currency_tracker.storage.models import ModelRegistry
 from currency_tracker.config.settings import get_settings

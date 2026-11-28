@@ -65,19 +65,6 @@ class ExchangeRate:
             "spread": float(self.spread) if self.spread else None,
         }
 
-    def to_influx_line(self, measurement: str = "exchange_rates") -> str:
-        """Converte para line protocol do InfluxDB"""
-        tags = f"base={self.base_currency},quote={self.quote_currency},source={self.source},type={self.rate_type.value}"
-        fields = f"rate={float(self.rate)}"
-        if self.bid:
-            fields += f",bid={float(self.bid)}"
-        if self.ask:
-            fields += f",ask={float(self.ask)}"
-        if self.spread:
-            fields += f",spread={float(self.spread)}"
-        timestamp_ns = int(self.timestamp.timestamp() * 1_000_000_000)
-        return f"{measurement},{tags} {fields} {timestamp_ns}"
-
 
 @dataclass
 class CollectionResult:

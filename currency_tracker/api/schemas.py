@@ -52,13 +52,6 @@ class ExchangeRateBase(BaseModel):
     rate_type: RateType = RateType.COMMERCIAL
     source: str
 
-class ExchangeRateResponse(ExchangeRateBase):
-    id: int
-    spread: Optional[Decimal] = None
-    rate_timestamp: datetime
-    collected_at: datetime
-    model_config = ConfigDict(from_attributes=True)
-
 class ExchangeRateLatest(BaseModel):
     base: str
     quote: str
@@ -110,15 +103,6 @@ class PredictionResponse(BaseModel):
     confidence_level: float
     predictions: List[PredictionPoint]
     generated_at: str
-
-class ModelConfigRequest(BaseModel):
-    name: str
-    model_type: str
-    hyperparameters: Dict[str, Any] = {}
-    target_currency: str
-    base_currency: str = 'BRL'
-    feature_columns: Optional[List[str]] = None
-    prediction_horizon: int = 1
 
 class ModelResponse(BaseModel):
     id: int

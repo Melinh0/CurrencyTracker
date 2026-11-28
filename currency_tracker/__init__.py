@@ -17,7 +17,6 @@ from .ml import (
     FeatureEngineer
 )
 from .api import create_app, app
-from .dashboard import app as dashboard_app
 from .alerts import AlertsScheduler
 
 __all__ = [
@@ -37,6 +36,5 @@ __all__ = [
     "FeatureEngineer",
     "create_app",
     "app",
-    "dashboard_app",
     "AlertsScheduler",
 ]

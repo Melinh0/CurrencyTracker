@@ -10,7 +10,6 @@ from decimal import Decimal
 from datetime import datetime, timedelta
 
 from .base import BaseSource, ExchangeRate, CollectionResult, RateType
-from currency_tracker.config.settings import get_settings
 
 
 class BCBSource(BaseSource):

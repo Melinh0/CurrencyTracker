@@ -4,7 +4,6 @@
 
 import asyncio
 import signal
-import sys
 from datetime import datetime, timedelta
 from typing import List, Dict, Optional, Callable
 from dataclasses import dataclass, field

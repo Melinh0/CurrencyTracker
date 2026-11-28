@@ -2,18 +2,16 @@
 # CurrencyTracker - Prediction Service
 # ============================================
 
-import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import List, Dict, Any, Optional, Tuple
+from typing import List, Dict, Any, Optional
 import structlog
-import numpy as np
 import pandas as pd
 
 from currency_tracker.ml.models.registry import ModelFactory, ModelConfig, BaseModel
 from currency_tracker.ml.features.engineering import FeatureEngineer, FeatureConfig, create_lagged_dataset
 from currency_tracker.storage.repository import RateRepository
-from currency_tracker.storage.models import Prediction, ModelRegistry
+from currency_tracker.storage.models import Prediction
 from currency_tracker.storage.influxdb_client import InfluxDBClient
 from currency_tracker.config.settings import get_settings
 

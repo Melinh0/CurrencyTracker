@@ -2,17 +2,12 @@
 # CurrencyTracker - Alerts API Routes
 # ============================================
 
-from typing import List, Optional
-from decimal import Decimal
+from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from currency_tracker.api.schemas import (
-    AlertBase,
-    AlertResponse,
-    ErrorResponse
-)
+from currency_tracker.api.schemas import AlertBase, AlertResponse
 from currency_tracker.storage.repository import RateRepository
-from currency_tracker.storage.models import Alert, AlertHistory
+from currency_tracker.storage.models import Alert
 from currency_tracker.api.dependencies import get_rate_repo
 
 router = APIRouter(prefix="/alerts", tags=["Alerts"])

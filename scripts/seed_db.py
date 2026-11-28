@@ -4,9 +4,6 @@
 # ============================================
 
 import asyncio
-import yaml
-from pathlib import Path
-from decimal import Decimal
 
 from currency_tracker.storage.repository import RateRepository
 from currency_tracker.config.settings import get_currency_config

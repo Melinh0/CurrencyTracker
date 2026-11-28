@@ -2,14 +2,10 @@
 # CurrencyTracker - Currencies API Routes
 # ============================================
 
-from typing import List, Optional
+from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from currency_tracker.api.schemas import (
-    CurrencyResponse,
-    DataSourceResponse,
-    ErrorResponse
-)
+from currency_tracker.api.schemas import CurrencyResponse, DataSourceResponse
 from currency_tracker.storage.repository import RateRepository
 from currency_tracker.api.dependencies import get_rate_repo
 from currency_tracker.config.settings import get_currency_config

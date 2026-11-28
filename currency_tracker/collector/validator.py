@@ -2,9 +2,8 @@
 # CurrencyTracker - Data Validator
 # ============================================
 
-from typing import List, Dict, Any, Optional, Tuple
+from typing import List, Dict, Any, Optional
 from decimal import Decimal
-from datetime import datetime, timedelta
 from dataclasses import dataclass
 from collections import defaultdict
 import statistics
@@ -92,31 +91,6 @@ class RateValidator:
             rate=rate,
             warnings=warnings,
             errors=errors
-        )
-
-    def validate_collection(self, result: CollectionResult) -> CollectionResult:
-        """Valida todos os rates de uma coleta"""
-        validated_rates = []
-        all_errors = list(result.errors)
-        all_warnings = []
-
-        for rate in result.rates:
-            validation = self.validate(rate)
-            all_warnings.extend(validation.warnings)
-            all_errors.extend(validation.errors)
-
-            if validation.valid:
-                validated_rates.append(rate)
-            elif validation.adjusted_rate:
-                validated_rates.append(validation.adjusted_rate)
-
-        return CollectionResult(
-            success=len(all_errors) == 0,
-            rates=validated_rates,
-            errors=all_errors,
-            source=result.source,
-            duration_ms=result.duration_ms,
-            timestamp=result.timestamp
         )
 
     def _detect_outlier(self, key: str, rate: ExchangeRate) -> OutlierDetectionResult:
