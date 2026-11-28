@@ -28,7 +28,7 @@ export default defineConfig({
         manualChunks: {
           vendor: ['react', 'react-dom', 'react-router-dom'],
           charts: ['recharts'],
-          utils: ['axios', 'date-fns', 'clsx', 'tailwind-merge'],
+          utils: ['axios', 'clsx', 'tailwind-merge'],
         },
       },
     },

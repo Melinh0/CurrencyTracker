@@ -1,13 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { RefreshCw, Brain, Sparkles, ChevronDown, Download, Calendar } from 'lucide-react'
+import { RefreshCw, Brain, Sparkles, Download } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
 import { PredictionChart, PredictionTable, PredictionSummary } from '@/components/charts/PredictionChart'
-import { api, type PredictionResponse, type PredictionRequest, type ModelResponse } from '@/lib/api'
-import { formatCurrency, formatPercent, formatDate, formatRelativeTime, cn } from '@/lib/utils'
+import { api, type PredictionResponse, type ModelResponse } from '@/lib/api'
+import { formatDate } from '@/lib/utils'
 
 const HORIZONS = [
   { value: 1, label: '1 dia' },
@@ -31,7 +31,6 @@ export function Predictions() {
   const [rates, setRates] = useState<{ base: string; quote: string; rate: number }[]>([])
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null)
   const [models, setModels] = useState<ModelResponse[]>([])
-  const [loading, setLoading] = useState(false)
   const [predictLoading, setPredictLoading] = useState(false)
   const [trainLoading, setTrainLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -56,14 +55,7 @@ export function Predictions() {
     setPredictLoading(true)
     setError(null)
     try {
-      const request: PredictionRequest = {
-        base: baseCurrency,
-        quote: quoteCurrency,
-        horizon_days: horizon,
-        model_name: modelName !== 'auto' ? modelName : undefined,
-        confidence_level: confidence,
-      }
-      const result = await api.getPrediction(request)
+      const result = await api.getPrediction(baseCurrency, quoteCurrency, horizon, modelName)
       setPrediction(result)
     } catch (err) {
       setError('Erro ao gerar previsão. Verifique se existe modelo treinado para este par.')
@@ -71,31 +63,28 @@ export function Predictions() {
     } finally {
       setPredictLoading(false)
     }
-  }, [baseCurrency, quoteCurrency, horizon, modelName, confidence])
+  }, [baseCurrency, quoteCurrency, horizon, modelName])
 
   const fetchModels = useCallback(async () => {
     try {
-      const modelsData = await api.getModels(quoteCurrency)
+      const modelsData = await api.getModels()
       setModels(modelsData)
     } catch (err) {
       console.error('Failed to fetch models:', err)
     }
-  }, [quoteCurrency])
+  }, [])
 
   const handleTrain = async () => {
     setTrainLoading(true)
     setError(null)
     try {
       const result = await api.trainModels({
-        target_currency: quoteCurrency,
         base_currency: baseCurrency,
+        quote_currency: quoteCurrency,
         model_types: ['xgboost', 'lightgbm', 'random_forest'],
-        prediction_horizon: horizon,
-        lookback_days: 365,
-        test_size: 0.2,
-        min_training_samples: 100,
+        horizon_days: horizon,
       })
-      alert(`Treinamento concluído! Melhor modelo: ${result.best_model}`)
+      console.log('Treinamento concluído!', result)
       fetchModels()
     } catch (err) {
       setError('Erro ao treinar modelos.')
@@ -218,13 +207,13 @@ export function Predictions() {
         <div className="space-y-6">
           {prediction && (
             <>
-              <PredictionSummary prediction={prediction} currentRate={currentPair?.rate} />
+              <PredictionSummary prediction={prediction} currentRate={currentPair?.rate} baseCurrency={baseCurrency} />
               <Card>
                 <CardHeader>
                   <CardTitle>
                     Previsão {baseCurrency}/{quoteCurrency} - {HORIZONS.find(h => h.value === horizon)?.label}
                     <span className="ml-2 text-sm font-normal text-gray-500 dark:text-gray-400">
-                      Modelo: {prediction.model} | IC {Math.round(prediction.confidence_level * 100)}%
+                      Modelo: {prediction.model?.model_type || prediction.base || 'Auto'} | IC {Math.round((prediction.confidence_level || 0.95) * 100)}%
                     </span>
                   </CardTitle>
                 </CardHeader>
@@ -291,9 +280,9 @@ export function Predictions() {
             <CardContent>
               {models.length > 0 ? (
                 <div className="space-y-4">
-                  {models.map((model) => (
+                  {models.map((model, index) => (
                     <div
-                      key={model.uuid}
+                      key={model.uuid || model.name || index}
                       className="rounded-lg border border-gray-200 p-4 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

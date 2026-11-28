@@ -1,13 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { RefreshCw, ChevronDown, ArrowUp, ArrowDown, Minus } from 'lucide-react'
+import { RefreshCw, ArrowUp, ArrowDown, Minus } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
 import { ComparisonChart } from '@/components/charts/RateChart'
 import { api, type ExchangeRateLatest } from '@/lib/api'
-import { formatCurrency, formatPercent, formatRelativeTime, cn } from '@/lib/utils'
+import { formatCurrency, formatRelativeTime, cn, formatPercent } from '@/lib/utils'
 
 const TIME_RANGES = [
   { value: '7', label: '7 dias' },
@@ -22,7 +22,6 @@ export function Comparison() {
   const [rates, setRates] = useState<ExchangeRateLatest[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
   const baseCurrency = searchParams.get('base') || 'BRL'
   const timeRange = searchParams.get('range') || '30'
@@ -33,7 +32,6 @@ export function Comparison() {
     try {
       const ratesData = await api.getLatestRates(baseCurrency)
       setRates(ratesData)
-      setLastUpdated(new Date())
     } catch (err) {
       setError('Erro ao carregar taxas. Verifique sua conexão.')
       console.error(err)

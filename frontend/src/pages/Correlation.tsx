@@ -1,14 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { RefreshCw, ChevronDown, Link2, ArrowUp, ArrowDown, Minus } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
 import { SimpleCorrelationHeatmap } from '@/components/charts/CorrelationHeatmap'
 import { ComparisonChart } from '@/components/charts/RateChart'
-import { api, type ExchangeRateLatest, type RateStatistics } from '@/lib/api'
-import { formatCurrency, formatPercent, formatRelativeTime, cn } from '@/lib/utils'
+import { api, type ExchangeRateLatest } from '@/lib/api'
 
 const TIME_RANGES = [
   { value: '7', label: '7 dias' },
@@ -29,7 +28,6 @@ export function Correlation() {
   const [rates, setRates] = useState<ExchangeRateLatest[]>([])
   const [correlationData, setCorrelationData] = useState<CorrelationData[]>([])
   const [usdCorrelation, setUsdCorrelation] = useState<{ quote: string; value: number }[]>([])
-  const [loading, setLoading] = useState(true)
   const [corrLoading, setCorrLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -75,14 +73,13 @@ export function Correlation() {
       const alignedData: Record<string, number[]> = {}
       const allTimestamps = new Set<string>()
 
-      results.forEach(({ quote, history }) => {
-        history.forEach(h => {
+      results.forEach(({ quote, history }: { quote: string; history: ExchangeRateLatest[] }) => {
+        history.forEach((h: ExchangeRateLatest) => {
           allTimestamps.add(h.timestamp)
           if (!alignedData[quote]) alignedData[quote] = []
         })
       })
 
-      const timestamps = Array.from(allTimestamps).sort()
       const minLength = Math.min(...results.map(r => r.history.length))
 
       if (minLength < 10) {
@@ -231,7 +228,7 @@ export function Correlation() {
                 change_pct: d.value * 100,
                 current: 0,
               }))}
-              baseCurrency="Correlação"
+              baseCurrency="USD"
               height={Math.max(300, usdCorrelation.length * 35)}
             />
           </CardContent>

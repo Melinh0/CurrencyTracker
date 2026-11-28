@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { RefreshCw, ArrowUpRight, ArrowDownRight, Radio } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -160,7 +160,7 @@ export function Overview() {
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               <span>{activeQuote}/BRL · {rangeLabel}</span>
-              {lastUpdated && <span className="text-xs font-normal text-gray-400">atualizado {formatRelativeTime(lastUpdated)}</span>}
+              {lastUpdated && <span className="text-xs font-normal text-gray-400">atualizado {formatRelativeTime(lastUpdated.toISOString())}</span>}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -173,7 +173,14 @@ export function Overview() {
                 <RateChart data={history} baseCurrency={BASE} currentRate={current?.rate} height={340} />
                 <div className="mt-4 border-t border-gray-100 pt-4 dark:border-gray-700">
                   <p className="mb-2 text-xs font-medium uppercase tracking-wider text-gray-400">Variação diária</p>
-                  <RateChangeChart data={history} height={160} />
+                  <RateChangeChart 
+                    data={history.map((d, i) => ({
+                      timestamp: d.timestamp,
+                      rate: d.rate,
+                      pct_change: i > 0 ? ((d.rate - history[i-1].rate) / history[i-1].rate) * 100 : 0
+                    }))} 
+                    height={160} 
+                  />
                 </div>
               </>
             ) : (

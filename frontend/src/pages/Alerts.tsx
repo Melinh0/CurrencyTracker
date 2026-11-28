@@ -32,7 +32,6 @@ const NOTIFICATION_CHANNELS = [
 export function Alerts() {
   const [alerts, setAlerts] = useState<AlertResponse[]>([])
   const [rates, setRates] = useState<{ base: string; quote: string; rate: number }[]>([])
-  const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState<number | string | null>(null)
   const [deleting, setDeleting] = useState<number | null>(null)
   const [showModal, setShowModal] = useState(false)
@@ -332,19 +331,19 @@ export function Alerts() {
                   <Select
                     label="Moeda Base"
                     value={formData.base_currency || 'BRL'}
-                    onChange={e => handleInputChange('base_currency', e.target.value)}
+                    onChange={(value) => handleInputChange('base_currency', value)}
                     options={rates.map(r => ({ value: r.base, label: r.base }))}
                   />
                   <Select
                     label="Moeda Cotação"
                     value={formData.quote_currency || 'USD'}
-                    onChange={e => handleInputChange('quote_currency', e.target.value)}
+                    onChange={(value) => handleInputChange('quote_currency', value)}
                     options={rates.filter(r => r.quote !== formData.base_currency).map(r => ({ value: r.quote, label: r.quote }))}
                   />
                   <Select
                     label="Condição"
                     value={formData.condition_type || 'above'}
-                    onChange={e => handleInputChange('condition_type', e.target.value)}
+                    onChange={(value) => handleInputChange('condition_type', value)}
                     options={CONDITION_TYPES}
                   />
                   <Input
@@ -358,7 +357,7 @@ export function Alerts() {
                   <Select
                     label="Prioridade"
                     value={formData.priority || 'medium'}
-                    onChange={e => handleInputChange('priority', e.target.value)}
+                    onChange={(value) => handleInputChange('priority', value)}
                     options={PRIORITIES}
                   />
                   <Input

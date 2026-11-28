@@ -27,7 +27,7 @@ export function PredictionChart({
   currentRate,
   height = 400,
 }: PredictionChartProps) {
-  const { predictions, confidence_level } = prediction
+  const { predictions, confidence_level = 0.95 } = prediction
 
   if (!predictions.length) return null
 
@@ -158,6 +158,7 @@ export function PredictionChart({
 interface PredictionTableProps {
   predictions: PredictionResponse['predictions']
   baseCurrency: string
+  dateLabels?: Record<string, string>
 }
 
 export function PredictionTable({ predictions, baseCurrency }: PredictionTableProps) {
@@ -178,14 +179,11 @@ export function PredictionTable({ predictions, baseCurrency }: PredictionTablePr
             <th className="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">
               Lim. Superior
             </th>
-            <th className="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">
-              IC
-            </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
           {predictions.map((p) => (
-            <tr key={p.day} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+            <tr key={p.date} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
               <td className="px-4 py-3 text-gray-900 dark:text-white">
                 {formatDate(p.date, 'dd/MM/yyyy')}
               </td>
@@ -198,9 +196,6 @@ export function PredictionTable({ predictions, baseCurrency }: PredictionTablePr
               <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400">
                 {formatCurrency(p.upper_bound, baseCurrency, 4)}
               </td>
-              <td className="px-4 py-3 text-gray-500 dark:text-gray-400">
-                {Math.round(p.confidence_level * 100)}%
-              </td>
             </tr>
           ))}
         </tbody>
@@ -212,12 +207,14 @@ export function PredictionTable({ predictions, baseCurrency }: PredictionTablePr
 interface PredictionSummaryProps {
   prediction: PredictionResponse
   currentRate?: number
+  baseCurrency: string
 }
 
-export function PredictionSummary({ prediction, currentRate }: PredictionSummaryProps) {
-  const { model, horizon_days, confidence_level, predictions } = prediction
+export function PredictionSummary({ prediction, currentRate, baseCurrency }: PredictionSummaryProps) {
+  const { confidence_level = 0.95, predictions, horizon_days } = prediction
   const firstPred = predictions[0]
   const lastPred = predictions[predictions.length - 1]
+  const modelInfo = prediction.model
 
   const totalChange = firstPred && lastPred
     ? ((lastPred.predicted_rate - firstPred.predicted_rate) / firstPred.predicted_rate) * 100
@@ -231,7 +228,9 @@ export function PredictionSummary({ prediction, currentRate }: PredictionSummary
     <div className="grid gap-4 sm:grid-cols-3">
       <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
         <p className="text-sm text-gray-500 dark:text-gray-400">Modelo</p>
-        <p className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{model}</p>
+        <p className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">
+          {modelInfo?.model_type || prediction.base || 'Auto'}
+        </p>
       </div>
       <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
         <p className="text-sm text-gray-500 dark:text-gray-400">Horizonte</p>
@@ -240,7 +239,7 @@ export function PredictionSummary({ prediction, currentRate }: PredictionSummary
       <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
         <p className="text-sm text-gray-500 dark:text-gray-400">Confiança</p>
         <p className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">
-          {Math.round(confidence_level * 100)}%
+          {Math.round((confidence_level || 0.95) * 100)}%
         </p>
       </div>
 
@@ -248,7 +247,7 @@ export function PredictionSummary({ prediction, currentRate }: PredictionSummary
         <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800 sm:col-span-2">
           <p className="text-sm text-gray-500 dark:text-gray-400">Taxa Atual</p>
           <p className="mt-1 text-2xl font-bold font-mono text-gray-900 dark:text-white">
-            {formatCurrency(currentRate, prediction.base, 4)}
+            {formatCurrency(currentRate, baseCurrency || prediction.base || 'USD', 4)}
           </p>
         </div>
       )}
@@ -257,7 +256,7 @@ export function PredictionSummary({ prediction, currentRate }: PredictionSummary
         <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
           <p className="text-sm text-gray-500 dark:text-gray-400">Previsão Dia 1</p>
           <p className="mt-1 text-2xl font-bold font-mono text-gray-900 dark:text-white">
-            {formatCurrency(firstPred.predicted_rate, prediction.base, 4)}
+            {formatCurrency(firstPred.predicted_rate, baseCurrency || prediction.base || 'USD', 4)}
           </p>
         </div>
       )}
