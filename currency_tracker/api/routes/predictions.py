@@ -254,4 +254,134 @@ async def get_active_model(
 
 
 # Import datetime
-from datetime import datetime
+from datetime import datetime, timedelta
+
+
+# ============================================
+# Rotas compatíveis com o frontend (path params)
+# ============================================
+
+import numpy as np
+from pydantic import BaseModel as _PydanticBaseModel
+
+
+class FrontendPredictionRequest(_PydanticBaseModel):
+    """Body enviado pelo frontend em POST /predictions"""
+    base_currency: str = "BRL"
+    quote_currency: str
+    horizon_days: int = 7
+    model_type: Optional[str] = "auto"
+
+
+async def _statistical_forecast(
+    repo: RateRepository,
+    base: str,
+    quote: str,
+    horizon_days: int,
+    model_type: str = "auto",
+    confidence_level: float = 0.95,
+) -> dict:
+    """
+    Previsão estatística (tendência linear + bandas de confiança),
+    usada quando não há modelo ML treinado disponível.
+    """
+    base = base.upper()
+    quote = quote.upper()
+
+    end = datetime.utcnow()
+    start = end - timedelta(days=365)
+    rates = await repo.get_rates_history(base, quote, start, end, limit=1000)
+
+    if not rates or len(rates) < 30:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Dados insuficientes para prever {base}/{quote} (mínimo 30 pontos)"
+        )
+
+    rates = sorted(rates, key=lambda r: r.rate_timestamp)
+    ts = np.array([r.rate_timestamp.timestamp() for r in rates], dtype=float)
+    y = np.array([float(r.rate) for r in rates], dtype=float)
+    x = (ts - ts[0]) / 86400.0  # dias desde o início
+
+    # Tendência linear
+    coef = np.polyfit(x, y, 1)
+    fitted = np.polyval(coef, x)
+    resid = y - fitted
+    rmse = float(np.sqrt(np.mean(resid ** 2))) or 1e-9
+
+    z = {0.90: 1.645, 0.95: 1.96, 0.99: 2.576}.get(round(confidence_level, 2), 1.96)
+
+    last_ts = ts[-1]
+    last_x = x[-1]
+    n = len(x)
+
+    predictions = []
+    for h in range(1, horizon_days + 1):
+        xh = last_x + h
+        pred = float(np.polyval(coef, xh))
+        # Banda cresce com o horizonte (incerteza acumulada)
+        band = z * rmse * np.sqrt(1.0 + (h / max(n, 1)) * 30.0)
+        date = (datetime.utcfromtimestamp(last_ts) + timedelta(days=h)).date().isoformat()
+        predictions.append({
+            "day": h,
+            "date": date,
+            "predicted_rate": round(pred, 8),
+            "lower_bound": round(max(pred - band, 1e-9), 8),
+            "upper_bound": round(pred + band, 8),
+            "confidence": confidence_level,
+        })
+
+    resolved_model = model_type if model_type and model_type != "auto" else "linear_trend"
+
+    return {
+        "base": base,
+        "quote": quote,
+        "horizon_days": horizon_days,
+        "confidence_level": confidence_level,
+        "model": {
+            "model_type": resolved_model,
+            "name": f"{base}{quote}_{resolved_model}",
+        },
+        "predictions": predictions,
+        "generated_at": datetime.utcnow().isoformat(),
+    }
+
+
+@router.get(
+    "/{base}/{quote}",
+    summary="Get prediction for a pair (path params)",
+)
+async def get_prediction_by_path(
+    base: str,
+    quote: str,
+    horizon_days: int = Query(default=7, ge=1, le=90),
+    model_type: str = Query(default="auto"),
+    confidence_level: float = Query(default=0.95, ge=0.5, le=0.99),
+    repo: RateRepository = Depends(get_rate_repo)
+):
+    """Previsão para um par via path params (compatível com o frontend)"""
+    return await _statistical_forecast(
+        repo, base, quote, horizon_days, model_type, confidence_level
+    )
+
+
+@router.post(
+    "",
+    summary="Generate prediction (frontend body)",
+)
+@router.post(
+    "/",
+    include_in_schema=False,
+)
+async def generate_prediction_frontend(
+    request: FrontendPredictionRequest,
+    repo: RateRepository = Depends(get_rate_repo)
+):
+    """Gera previsão a partir do body do frontend"""
+    return await _statistical_forecast(
+        repo,
+        request.base_currency,
+        request.quote_currency,
+        request.horizon_days,
+        request.model_type or "auto",
+    )

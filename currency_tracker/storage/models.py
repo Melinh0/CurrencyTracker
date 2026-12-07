@@ -42,8 +42,8 @@ class Currency(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     # Relacionamentos
-    rates = relationship("ExchangeRate", back_populates="quote_currency_rel")
-    base_rates = relationship("ExchangeRate", back_populates="base_currency_rel")
+    rates = relationship("ExchangeRate", foreign_keys="ExchangeRate.quote_currency_id", back_populates="quote_currency_rel")
+    base_rates = relationship("ExchangeRate", foreign_keys="ExchangeRate.base_currency_id", back_populates="base_currency_rel")
 
     def __repr__(self):
         return f"<Currency(code={self.code}, name={self.name})>"

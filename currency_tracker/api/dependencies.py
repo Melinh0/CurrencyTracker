@@ -27,12 +27,16 @@ async def get_rate_repo() -> RateRepository:
 
 
 async def get_influxdb() -> InfluxDBClient:
-    """Dependency para InfluxDBClient"""
+    """Dependency para InfluxDBClient (tolerante a falhas - InfluxDB é opcional)"""
     global _influxdb
 
     if _influxdb is None:
         _influxdb = InfluxDBClient()
-        await _influxdb.connect()
+        try:
+            await _influxdb.connect()
+        except Exception:
+            # InfluxDB indisponível não deve derrubar a API
+            pass
 
     return _influxdb
 

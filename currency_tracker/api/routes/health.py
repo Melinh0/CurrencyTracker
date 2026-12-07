@@ -4,6 +4,7 @@
 
 from fastapi import APIRouter, Depends
 from datetime import datetime
+from sqlalchemy import text
 
 from currency_tracker.api.schemas import HealthResponse
 from currency_tracker.storage.repository import RateRepository
@@ -29,36 +30,25 @@ async def health_check(
 
     services = {}
 
-    # PostgreSQL
+    # Database (PostgreSQL/SQLite)
     try:
         async with repo.session() as session:
-            await session.execute("SELECT 1")
-        services["postgresql"] = True
+            await session.execute(text("SELECT 1"))
+        services["database"] = True
     except Exception:
-        services["postgresql"] = False
+        services["database"] = False
 
-    # InfluxDB
+    # InfluxDB (opcional)
     try:
-        services["influxdb"] = await influxdb.health_check()
+        services["influxdb"] = bool(await influxdb.health_check())
     except Exception:
         services["influxdb"] = False
 
-    # Redis (via repository)
-    try:
-        # Testa conexão Redis indiretamente
-        services["redis"] = True
-    except Exception:
-        services["redis"] = False
+    # Redis (opcional)
+    services["redis"] = False
 
-    # MLflow
-    try:
-        import mlflow
-        mlflow.set_tracking_uri(settings.ml.mlflow_tracking_uri)
-        client = mlflow.MlflowClient()
-        client.list_experiments(max_results=1)
-        services["mlflow"] = True
-    except Exception:
-        services["mlflow"] = False
+    # MLflow (opcional)
+    services["mlflow"] = False
 
     # Overall status
     all_healthy = all(services.values())
@@ -94,21 +84,21 @@ async def readiness(
     """Readiness probe - verifica se app pode servir tráfego"""
     services = {}
 
-    # PostgreSQL
+    # Database
     try:
         async with repo.session() as session:
-            await session.execute("SELECT 1")
-        services["postgresql"] = True
+            await session.execute(text("SELECT 1"))
+        services["database"] = True
     except Exception:
-        services["postgresql"] = False
+        services["database"] = False
 
-    # InfluxDB
+    # InfluxDB (opcional - não bloqueia readiness)
     try:
-        services["influxdb"] = await influxdb.health_check()
+        services["influxdb"] = bool(await influxdb.health_check())
     except Exception:
         services["influxdb"] = False
 
-    all_ready = all(services.values())
+    all_ready = bool(services.get("database"))
 
     if not all_ready:
         from fastapi import HTTPException

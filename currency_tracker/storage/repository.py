@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import List, Optional, Dict, Any
 from sqlalchemy import select, func, and_, desc
+from sqlalchemy.orm import joinedload, aliased
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 import structlog
 
@@ -228,12 +229,18 @@ class RateRepository:
     ) -> Optional[ExchangeRate]:
         """Busca taxa mais recente"""
         async with self.session() as session:
-            stmt = select(ExchangeRate).join(Currency, ExchangeRate.base_currency_id == Currency.id).join(
-                Currency, ExchangeRate.quote_currency_id == Currency.id, isouter=True
+            BaseCur = aliased(Currency, name="base_cur")
+            QuoteCur = aliased(Currency, name="quote_cur")
+            stmt = select(ExchangeRate).options(
+                joinedload(ExchangeRate.base_currency_rel),
+                joinedload(ExchangeRate.quote_currency_rel),
+                joinedload(ExchangeRate.source_rel),
+            ).join(BaseCur, ExchangeRate.base_currency_id == BaseCur.id).join(
+                QuoteCur, ExchangeRate.quote_currency_id == QuoteCur.id
             ).where(
                 and_(
-                    Currency.code == base.upper(),
-                    Currency.code == quote.upper()
+                    BaseCur.code == base.upper(),
+                    QuoteCur.code == quote.upper()
                 )
             ).order_by(desc(ExchangeRate.rate_timestamp))
 
@@ -255,14 +262,20 @@ class RateRepository:
     ) -> List[ExchangeRate]:
         """Busca histórico de taxas"""
         async with self.session() as session:
-            stmt = select(ExchangeRate).join(
-                Currency, ExchangeRate.base_currency_id == Currency.id
+            BaseCur = aliased(Currency, name="base_cur")
+            QuoteCur = aliased(Currency, name="quote_cur")
+            stmt = select(ExchangeRate).options(
+                joinedload(ExchangeRate.base_currency_rel),
+                joinedload(ExchangeRate.quote_currency_rel),
+                joinedload(ExchangeRate.source_rel),
             ).join(
-                Currency, ExchangeRate.quote_currency_id == Currency.id, isouter=True
+                BaseCur, ExchangeRate.base_currency_id == BaseCur.id
+            ).join(
+                QuoteCur, ExchangeRate.quote_currency_id == QuoteCur.id
             ).where(
                 and_(
-                    Currency.code == base.upper(),
-                    Currency.code == quote.upper(),
+                    BaseCur.code == base.upper(),
+                    QuoteCur.code == quote.upper(),
                     ExchangeRate.rate_timestamp >= start_date
                 )
             )
@@ -300,7 +313,11 @@ class RateRepository:
                 ExchangeRate.source_id
             ).subquery()
 
-            stmt = select(ExchangeRate).join(
+            stmt = select(ExchangeRate).options(
+                joinedload(ExchangeRate.base_currency_rel),
+                joinedload(ExchangeRate.quote_currency_rel),
+                joinedload(ExchangeRate.source_rel),
+            ).join(
                 subq,
                 and_(
                     ExchangeRate.base_currency_id == subq.c.base_currency_id,
@@ -326,21 +343,28 @@ class RateRepository:
         async with self.session() as session:
             start_date = datetime.utcnow() - timedelta(days=days)
 
+            BaseCur = aliased(Currency, name="base_cur")
+            QuoteCur = aliased(Currency, name="quote_cur")
+
+            # stddev via fórmula E[x²] - E[x]² (SQLite não tem func.stddev)
+            avg_rate = func.avg(ExchangeRate.rate)
+            variance = func.avg(ExchangeRate.rate * ExchangeRate.rate) - avg_rate * avg_rate
+
             stmt = select(
                 func.count(ExchangeRate.id).label("count"),
-                func.avg(ExchangeRate.rate).label("avg_rate"),
+                avg_rate.label("avg_rate"),
                 func.min(ExchangeRate.rate).label("min_rate"),
                 func.max(ExchangeRate.rate).label("max_rate"),
-                func.stddev(ExchangeRate.rate).label("stddev_rate"),
+                func.sqrt(variance).label("stddev_rate"),
                 func.avg(ExchangeRate.spread).label("avg_spread")
             ).join(
-                Currency, ExchangeRate.base_currency_id == Currency.id
+                BaseCur, ExchangeRate.base_currency_id == BaseCur.id
             ).join(
-                Currency, ExchangeRate.quote_currency_id == Currency.id, isouter=True
+                QuoteCur, ExchangeRate.quote_currency_id == QuoteCur.id
             ).where(
                 and_(
-                    Currency.code == base.upper(),
-                    Currency.code == quote.upper(),
+                    BaseCur.code == base.upper(),
+                    QuoteCur.code == quote.upper(),
                     ExchangeRate.rate_timestamp >= start_date
                 )
             )
@@ -368,6 +392,8 @@ class RateRepository:
         async with self.session() as session:
             session.add(model)
             await session.flush()
+            # Carrega relacionamentos antes de fechar a sessão
+            await session.refresh(model, attribute_names=["target_currency", "base_currency"])
             return model
 
     async def get_model(self, model_id: int) -> Optional[ModelRegistry]:
@@ -380,7 +406,10 @@ class RateRepository:
     async def get_active_model(self, target_currency: str, base_currency: str = "BRL") -> Optional[ModelRegistry]:
         """Busca modelo ativo para um par"""
         async with self.session() as session:
-            stmt = select(ModelRegistry).join(
+            stmt = select(ModelRegistry).options(
+                joinedload(ModelRegistry.target_currency),
+                joinedload(ModelRegistry.base_currency),
+            ).join(
                 Currency, ModelRegistry.target_currency_id == Currency.id
             ).join(
                 Currency, ModelRegistry.base_currency_id == Currency.id, isouter=True
@@ -399,7 +428,10 @@ class RateRepository:
     async def get_models_for_currency(self, target_currency: str) -> List[ModelRegistry]:
         """Lista todos os modelos para uma moeda"""
         async with self.session() as session:
-            stmt = select(ModelRegistry).join(
+            stmt = select(ModelRegistry).options(
+                joinedload(ModelRegistry.target_currency),
+                joinedload(ModelRegistry.base_currency),
+            ).join(
                 Currency, ModelRegistry.target_currency_id == Currency.id
             ).where(
                 Currency.code == target_currency.upper()
@@ -455,12 +487,16 @@ class RateRepository:
         async with self.session() as session:
             session.add(alert)
             await session.flush()
+            await session.refresh(alert, attribute_names=["base_currency", "quote_currency"])
             return alert
 
     async def get_active_alerts(self) -> List[Alert]:
         """Lista alertas ativos"""
         async with self.session() as session:
-            stmt = select(Alert).where(Alert.is_active == True)
+            stmt = select(Alert).options(
+                joinedload(Alert.base_currency),
+                joinedload(Alert.quote_currency),
+            ).where(Alert.is_active == True)
             result = await session.execute(stmt)
             return list(result.scalars().all())
 
@@ -470,3 +506,93 @@ class RateRepository:
             session.add(history)
             await session.flush()
             return history
+
+    async def get_all_alerts(self, active_only: Optional[bool] = None) -> List[Alert]:
+        """Lista alertas (todos ou apenas ativos)"""
+        async with self.session() as session:
+            stmt = select(Alert).options(
+                joinedload(Alert.base_currency),
+                joinedload(Alert.quote_currency),
+            )
+            if active_only is True:
+                stmt = stmt.where(Alert.is_active == True)
+            elif active_only is False:
+                stmt = stmt.where(Alert.is_active == False)
+            stmt = stmt.order_by(desc(Alert.created_at))
+            result = await session.execute(stmt)
+            return list(result.scalars().all())
+
+    async def get_alert(self, alert_id: int) -> Optional[Alert]:
+        """Busca alerta por ID"""
+        async with self.session() as session:
+            stmt = select(Alert).options(
+                joinedload(Alert.base_currency),
+                joinedload(Alert.quote_currency),
+            ).where(Alert.id == alert_id)
+            result = await session.execute(stmt)
+            return result.scalar_one_or_none()
+
+    async def update_alert(self, alert_id: int, updates: Dict[str, Any]) -> Optional[Alert]:
+        """Atualiza campos de um alerta"""
+        async with self.session() as session:
+            stmt = select(Alert).options(
+                joinedload(Alert.base_currency),
+                joinedload(Alert.quote_currency),
+            ).where(Alert.id == alert_id)
+            result = await session.execute(stmt)
+            alert = result.scalar_one_or_none()
+            if not alert:
+                return None
+            for key, value in updates.items():
+                if hasattr(alert, key) and value is not None:
+                    setattr(alert, key, value)
+            alert.updated_at = datetime.utcnow()
+            await session.flush()
+            return alert
+
+    async def delete_alert(self, alert_id: int) -> bool:
+        """Remove alerta (hard delete)"""
+        async with self.session() as session:
+            stmt = select(Alert).where(Alert.id == alert_id)
+            result = await session.execute(stmt)
+            alert = result.scalar_one_or_none()
+            if not alert:
+                return False
+            await session.delete(alert)
+            await session.flush()
+            return True
+
+    async def toggle_alert(self, alert_id: int) -> Optional[Alert]:
+        """Alterna estado ativo/inativo do alerta"""
+        async with self.session() as session:
+            stmt = select(Alert).options(
+                joinedload(Alert.base_currency),
+                joinedload(Alert.quote_currency),
+            ).where(Alert.id == alert_id)
+            result = await session.execute(stmt)
+            alert = result.scalar_one_or_none()
+            if not alert:
+                return None
+            alert.is_active = not alert.is_active
+            alert.updated_at = datetime.utcnow()
+            await session.flush()
+            return alert
+
+    # ============================================
+    # ModelRegistry - listagem geral
+    # ============================================
+
+    async def get_all_models(self, target_currency: Optional[str] = None) -> List[ModelRegistry]:
+        """Lista todos os modelos registrados (opcionalmente por moeda alvo)"""
+        async with self.session() as session:
+            stmt = select(ModelRegistry).options(
+                joinedload(ModelRegistry.target_currency),
+                joinedload(ModelRegistry.base_currency),
+            )
+            if target_currency:
+                stmt = stmt.join(Currency, ModelRegistry.target_currency_id == Currency.id).where(
+                    Currency.code == target_currency.upper()
+                )
+            stmt = stmt.order_by(desc(ModelRegistry.trained_at))
+            result = await session.execute(stmt)
+            return list(result.scalars().all())

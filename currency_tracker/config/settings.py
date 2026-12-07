@@ -136,22 +136,30 @@ class AppSettings(BaseSettings):
 
     @field_validator("tracked_currencies", mode="before")
     @classmethod
-    def parse_tracked_currencies(cls, v: str | List[str]) -> List[str]:
-        if isinstance(v, str):
-            return [c.strip().upper() for c in v.split(",") if c.strip()]
-        return [c.upper() for c in v]
+    def parse_tracked_currencies(cls, v: str | List[str]) -> str:
+        if isinstance(v, list):
+            return ",".join(c.strip().upper() for c in v if str(c).strip())
+        return ",".join(c.strip().upper() for c in str(v).split(",") if c.strip())
 
     @property
     def tracked_currency_list(self) -> List[str]:
         """Lista de moedas monitoradas (excluindo a base)"""
-        return [c for c in self.tracked_currencies if c != self.base_currency]
+        return [c for c in self.tracked_currencies.split(",") if c and c != self.base_currency]
 
 
 class CurrencyConfig:
     """Configuração detalhada de moedas a partir do YAML"""
 
     def __init__(self, config_path: Optional[Path] = None):
-        self.config_path = config_path or Path(__file__).parent / "currencies.yaml"
+        if config_path is not None:
+            self.config_path = config_path
+        else:
+            candidates = [
+                Path(__file__).parent / "currencies.yaml",
+                Path(__file__).parent.parent.parent / "config" / "currencies.yaml",
+                Path.cwd() / "config" / "currencies.yaml",
+            ]
+            self.config_path = next((p for p in candidates if p.exists()), candidates[0])
         self._config = self._load_config()
 
     def _load_config(self) -> dict:

@@ -11,7 +11,7 @@ from fastapi_cache.backends.redis import RedisBackend
 import redis.asyncio as redis
 import structlog
 
-from currency_tracker.api.routes import rates, predictions, currencies, alerts, health
+from currency_tracker.api.routes import rates, predictions, currencies, alerts, health, models
 from currency_tracker.api.dependencies import close_connections
 from currency_tracker.config.settings import get_settings
 
@@ -92,6 +92,7 @@ def create_app() -> FastAPI:
     app.include_router(predictions.router, prefix=api_prefix)
     app.include_router(currencies.router, prefix=api_prefix)
     app.include_router(alerts.router, prefix=api_prefix)
+    app.include_router(models.router, prefix=api_prefix)
 
     # Root endpoint
     @app.get("/")
