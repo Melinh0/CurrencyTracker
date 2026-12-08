@@ -12,6 +12,7 @@ import {
   ReferenceArea,
 } from 'recharts'
 import { formatCurrency, formatDate, cn } from '@/lib/utils'
+import { useIsDark, chartTheme } from '@/lib/hooks'
 import type { PredictionResponse } from '@/lib/api'
 
 interface PredictionChartProps {
@@ -27,15 +28,19 @@ export function PredictionChart({
   currentRate,
   height = 400,
 }: PredictionChartProps) {
+  const isDark = useIsDark()
+  const theme = chartTheme(isDark)
   const { predictions, confidence_level = 0.95 } = prediction
 
   if (!predictions.length) return null
 
-  const chartData = predictions.map((p) => ({
-    ...p,
-    date: formatDate(p.date, 'dd/MM'),
-    fullDate: formatDate(p.date, 'dd/MM/yyyy'),
-  }))
+  const chartData = [...predictions]
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    .map((p) => ({
+      ...p,
+      date: formatDate(p.date, 'dd/MM'),
+      fullDate: formatDate(p.date, 'dd/MM/yyyy'),
+    }))
 
   const allValues = [
     ...predictions.map(p => p.predicted_rate),
@@ -52,39 +57,50 @@ export function PredictionChart({
     <div className="w-full h-[400px]">
       <ResponsiveContainer width="100%" height={height}>
         <LineChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} vertical={false} />
           <XAxis
             dataKey="date"
-            tick={{ fontSize: 11, fill: '#6b7280' }}
-            axisLine={{ stroke: '#e5e7eb' }}
+            tick={{ fontSize: 11, fill: theme.tick }}
+            axisLine={{ stroke: theme.axis }}
             tickLine={false}
+            interval="preserveStartEnd"
+            minTickGap={40}
           />
           <YAxis
-            tick={{ fontSize: 11, fill: '#6b7280' }}
+            tick={{ fontSize: 11, fill: theme.tick }}
             axisLine={false}
             tickLine={false}
             tickFormatter={(value) => formatCurrency(value, baseCurrency, 4)}
             domain={[minRate - padding, maxRate + padding]}
+            width={80}
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: '#fff',
-              border: '1px solid #e5e7eb',
+              backgroundColor: theme.tooltipBg,
+              border: `1px solid ${theme.tooltipBorder}`,
               borderRadius: '8px',
-              boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
+              boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.3)',
+              color: theme.tooltipText,
             }}
+            labelStyle={{ color: theme.tooltipText }}
+            itemStyle={{ color: theme.tooltipText }}
             formatter={(value: number, name: string) => {
+              const labels: Record<string, string> = {
+                predicted_rate: 'Previsão',
+                upper_bound: 'Limite superior',
+                lower_bound: 'Limite inferior',
+              }
               if (name === 'predicted_rate' || name === 'upper_bound' || name === 'lower_bound') {
-                return [formatCurrency(value, baseCurrency, 4), name.replace('_', ' ')]
+                return [formatCurrency(value, baseCurrency, 4), labels[name]]
               }
               return [value, name]
             }}
-            labelFormatter={(label) => {
-              const item = chartData.find(d => d.date === label)
-              return item?.fullDate || label
+            labelFormatter={(_label, payload) => {
+              const item = payload?.[0]?.payload
+              return item?.fullDate || String(_label)
             }}
           />
-          <Legend wrapperStyle={{ paddingTop: '20px' }} />
+          <Legend wrapperStyle={{ paddingTop: '20px', color: theme.tick }} />
 
           
           <Area
@@ -112,8 +128,8 @@ export function PredictionChart({
             name="Previsão"
             stroke="#f97316"
             strokeWidth={2.5}
-            dot={{ r: 5, strokeWidth: 2, stroke: '#f97316', fill: '#fff' }}
-            activeDot={{ r: 8, strokeWidth: 2, stroke: '#f97316', fill: '#fff' }}
+            dot={{ r: 5, strokeWidth: 2, stroke: '#f97316', fill: theme.dotFill }}
+            activeDot={{ r: 8, strokeWidth: 2, stroke: '#f97316', fill: theme.dotFill }}
             isAnimationActive={true}
           />
 
@@ -121,13 +137,13 @@ export function PredictionChart({
           {currentRate && (
             <ReferenceLine
               y={currentRate}
-              stroke="#9ca3af"
+              stroke={theme.refLine}
               strokeWidth={1.5}
               strokeDasharray="5 5"
               label={{
                 value: `Atual: ${formatCurrency(currentRate, baseCurrency, 4)}`,
                 position: 'right',
-                fill: '#9ca3af',
+                fill: theme.refLine,
                 fontSize: 11,
                 fontWeight: 500,
               }}
@@ -268,7 +284,7 @@ export function PredictionSummary({ prediction, currentRate, baseCurrency }: Pre
           </p>
           <p className={cn(
             'mt-1 text-2xl font-bold font-mono',
-            totalChange >= 0 ? 'text-success-600' : 'text-danger-600'
+            totalChange >= 0 ? 'text-success-600 dark:text-success-400' : 'text-danger-600 dark:text-danger-400'
           )}>
             {totalChange >= 0 ? '+' : ''}{totalChange.toFixed(2)}%
           </p>
@@ -280,7 +296,7 @@ export function PredictionSummary({ prediction, currentRate, baseCurrency }: Pre
           <p className="text-sm text-gray-500 dark:text-gray-400">vs Atual (Dia 1)</p>
           <p className={cn(
             'mt-1 text-2xl font-bold font-mono',
-            changeFromCurrent >= 0 ? 'text-success-600' : 'text-danger-600'
+            changeFromCurrent >= 0 ? 'text-success-600 dark:text-success-400' : 'text-danger-600 dark:text-danger-400'
           )}>
             {changeFromCurrent >= 0 ? '+' : ''}{changeFromCurrent.toFixed(2)}%
           </p>

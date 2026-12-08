@@ -333,6 +333,74 @@ class RateRepository:
             result = await session.execute(stmt)
             return list(result.scalars().all())
 
+    async def append_demo_tick(self, base: str) -> int:
+        """
+        Gera um novo ponto de cotação (modo demo) para todos os pares da base,
+        continuando o random walk a partir da última taxa e com spread variável.
+        Retorna quantos pares foram atualizados.
+        """
+        import random
+
+        base = base.upper()
+        async with self.session() as session:
+            BaseCur = aliased(Currency, name="base_cur")
+            subq = select(
+                ExchangeRate.quote_currency_id,
+                ExchangeRate.source_id,
+                func.max(ExchangeRate.rate_timestamp).label("max_ts")
+            ).join(
+                BaseCur, ExchangeRate.base_currency_id == BaseCur.id
+            ).where(
+                BaseCur.code == base
+            ).group_by(
+                ExchangeRate.quote_currency_id,
+                ExchangeRate.source_id
+            ).subquery()
+
+            stmt = select(ExchangeRate).options(
+                joinedload(ExchangeRate.quote_currency_rel),
+            ).join(
+                subq,
+                and_(
+                    ExchangeRate.quote_currency_id == subq.c.quote_currency_id,
+                    ExchangeRate.source_id == subq.c.source_id,
+                    ExchangeRate.rate_timestamp == subq.c.max_ts
+                )
+            ).join(BaseCur, ExchangeRate.base_currency_id == BaseCur.id).where(BaseCur.code == base)
+
+            result = await session.execute(stmt)
+            latest = list(result.scalars().all())
+
+            if not latest:
+                return 0
+
+            # Garante que o novo ponto seja estritamente mais recente que o
+            # último existente (o seed pode ter timestamps no "futuro" do dia)
+            max_ts = max(r.rate_timestamp for r in latest)
+            now = max(datetime.utcnow(), max_ts + timedelta(seconds=1))
+            count = 0
+            for r in latest:
+                new_rate = float(r.rate) * (1 + random.gauss(0, 0.004))
+                spread_pct = random.uniform(0.15, 0.80)
+                half = spread_pct / 200.0
+                session.add(ExchangeRate(
+                    base_currency_id=r.base_currency_id,
+                    quote_currency_id=r.quote_currency_id,
+                    rate=Decimal(f"{new_rate:.8f}"),
+                    bid=Decimal(f"{new_rate * (1 - half):.8f}"),
+                    ask=Decimal(f"{new_rate * (1 + half):.8f}"),
+                    spread=Decimal(f"{spread_pct:.4f}"),
+                    rate_type=r.rate_type or RateTypeEnum.COMMERCIAL,
+                    source_id=r.source_id,
+                    rate_timestamp=now,
+                    collected_at=now,
+                    raw_data='{"source": "demo_tick"}',
+                ))
+                count += 1
+
+            await session.flush()
+            return count
+
     async def get_statistics(
         self,
         base: str,

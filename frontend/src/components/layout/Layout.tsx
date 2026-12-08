@@ -14,13 +14,6 @@ export function Layout({ children }: LayoutProps) {
       <main className="mx-auto max-w-screen-2xl px-4 py-6 sm:px-6 lg:px-8" id="main-content">
         {children || <Outlet />}
       </main>
-      <footer className="border-t border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
-        <div className="mx-auto max-w-screen-2xl px-4 py-4 sm:px-6 lg:px-8">
-          <p className="text-center text-sm text-gray-500 dark:text-gray-400">
-            CurrencyTracker v0.1.0 - Monitor de Câmbio em Tempo Real
-          </p>
-        </div>
-      </footer>
     </div>
   )
 }

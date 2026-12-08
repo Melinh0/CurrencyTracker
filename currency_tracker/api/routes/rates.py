@@ -299,8 +299,17 @@ async def get_statistics_by_path(
 async def collect_rates(
     payload: Optional[dict] = Body(default=None),
     base: str = Query(default="BRL", pattern="^[A-Z]{3}$"),
+    repo: RateRepository = Depends(get_rate_repo),
 ):
-    """Dispara coleta de taxas (modo demo - apenas confirma)"""
+    """Dispara coleta de taxas (modo demo: gera novo ponto para todos os pares)"""
     if payload and payload.get("base"):
         base = str(payload["base"])[:3].upper()
-    return {"status": "ok", "base": base.upper(), "message": "Collection triggered (demo mode)"}
+    base = base.upper()
+    collected = await repo.append_demo_tick(base)
+    return {
+        "status": "ok",
+        "base": base,
+        "collected": collected,
+        "timestamp": datetime.utcnow().isoformat(),
+        "message": f"{collected} pares atualizados (demo mode)",
+    }

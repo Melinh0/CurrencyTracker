@@ -6,7 +6,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
 import { ComparisonChart } from '@/components/charts/RateChart'
-import { api, type ExchangeRateLatest } from '@/lib/api'
+import { api, type ExchangeRateLatest, type CurrencyInfo } from '@/lib/api'
 import { formatCurrency, formatRelativeTime, cn, formatPercent } from '@/lib/utils'
 
 const TIME_RANGES = [
@@ -20,6 +20,7 @@ const TIME_RANGES = [
 export function Comparison() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [rates, setRates] = useState<ExchangeRateLatest[]>([])
+  const [currencyMap, setCurrencyMap] = useState<Map<string, CurrencyInfo>>(new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -43,6 +44,17 @@ export function Comparison() {
   useEffect(() => {
     fetchData()
   }, [fetchData])
+
+  // Metadados das moedas (nome, países)
+  useEffect(() => {
+    api.getCurrencyConfig()
+      .then(cfg => {
+        const map = new Map<string, CurrencyInfo>()
+        cfg.currencies.forEach(c => map.set(c.code.toUpperCase(), c))
+        setCurrencyMap(map)
+      })
+      .catch(() => {})
+  }, [])
 
   const [changes, setChanges] = useState<Map<string, number>>(new Map())
   const [historyLoading, setHistoryLoading] = useState<Set<string>>(new Set())
@@ -73,9 +85,13 @@ export function Comparison() {
                 limit: 1000,
               })
 
-              if (history.length >= 2) {
-                const first = history[0].rate
-                const last = history[history.length - 1].rate
+              // A API retorna do mais recente para o mais antigo: ordena antes de calcular
+              const sorted = [...history].sort(
+                (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+              )
+              if (sorted.length >= 2) {
+                const first = sorted[0].rate
+                const last = sorted[sorted.length - 1].rate
                 const pct = ((last - first) / first) * 100
                 newChanges.set(rate.quote, pct)
               } else {
@@ -208,7 +224,14 @@ export function Comparison() {
 
                   return (
                     <tr key={data.quote} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
-                      <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">{data.quote}</td>
+                      <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
+                        {data.quote}
+                        {currencyMap.get(data.quote) && (
+                          <span className="block text-xs font-normal text-gray-500 dark:text-gray-400">
+                            {currencyMap.get(data.quote)!.name}
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 py-3 font-mono text-gray-900 dark:text-white">{formatCurrency(data.rate, baseCurrency, 4)}</td>
                       <td className="px-4 py-3 font-mono text-success-600 dark:text-success-400">{rate?.bid ? formatCurrency(rate.bid, baseCurrency, 4) : '—'}</td>
                       <td className="px-4 py-3 font-mono text-danger-600 dark:text-danger-400">{rate?.ask ? formatCurrency(rate.ask, baseCurrency, 4) : '—'}</td>
@@ -262,9 +285,9 @@ export function Comparison() {
               {stat.change !== undefined && (
                 <p className={cn(
                   'mt-1 text-sm font-mono',
-                  stat.change > 0 ? 'text-success-600' :
-                  stat.change < 0 ? 'text-danger-600' :
-                  'text-gray-500'
+                  stat.change > 0 ? 'text-success-600 dark:text-success-400' :
+                  stat.change < 0 ? 'text-danger-600 dark:text-danger-400' :
+                  'text-gray-500 dark:text-gray-400'
                 )}>
                   {stat.change > 0 ? '+' : ''}{stat.change.toFixed(2)}%
                 </p>

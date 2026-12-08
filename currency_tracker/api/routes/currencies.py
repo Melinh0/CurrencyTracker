@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from currency_tracker.api.schemas import CurrencyResponse, DataSourceResponse
 from currency_tracker.storage.repository import RateRepository
 from currency_tracker.api.dependencies import get_rate_repo
-from currency_tracker.config.settings import get_currency_config
+from currency_tracker.config.settings import get_currency_config as load_currency_config
 
 router = APIRouter(prefix="/currencies", tags=["Currencies"])
 
@@ -57,7 +57,7 @@ async def get_currency(
 )
 async def get_currency_config():
     """Retorna configuração completa de moedas"""
-    config = get_currency_config()
+    config = load_currency_config()
     return {
         "base_currency": config.base_currency,
         "currencies": config.currencies,
@@ -74,7 +74,7 @@ async def get_currency_config():
 )
 async def get_currency_config_by_code(code: str):
     """Busca config de uma moeda específica"""
-    config = get_currency_config()
+    config = load_currency_config()
     currency = config.get_currency(code)
 
     if not currency:

@@ -5,6 +5,7 @@ import { Comparison } from '@/pages/Comparison'
 import { Predictions } from '@/pages/Predictions'
 import { Correlation } from '@/pages/Correlation'
 import { Alerts } from '@/pages/Alerts'
+import { Settings } from '@/pages/Settings'
 import { Button } from '@/components/ui/Button'
 import { RefreshCw } from 'lucide-react'
 import { Component, ReactNode } from 'react'
@@ -74,12 +75,7 @@ function App() {
           <Route path="/predictions" element={<Predictions />} />
           <Route path="/correlation" element={<Correlation />} />
           <Route path="/alerts" element={<Alerts />} />
-          <Route path="/settings" element={
-            <div className="py-12 text-center">
-              <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">Em breve</h2>
-              <p className="text-gray-500 dark:text-gray-400">Esta funcionalidade está em desenvolvimento.</p>
-            </div>
-          } />
+          <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>

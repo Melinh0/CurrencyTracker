@@ -7,6 +7,7 @@ import {
   Cell,
 } from 'recharts'
 import { cn } from '@/lib/utils'
+import { useIsDark, chartTheme } from '@/lib/hooks'
 
 interface CorrelationData {
   x: string
@@ -27,6 +28,9 @@ export function CorrelationHeatmap({
   height = 500,
   onCellClick,
 }: CorrelationHeatmapProps) {
+  const isDark = useIsDark()
+  const theme = chartTheme(isDark)
+
   if (!data.length || !currencies.length) return null
 
   const matrix = currencies.map(y =>
@@ -60,7 +64,7 @@ export function CorrelationHeatmap({
   const getTextColor = (value: number) => {
     const absValue = Math.abs(value)
     if (absValue > 0.5) return '#fff'
-    return '#1f2937'
+    return isDark ? '#e5e7eb' : '#1f2937'
   }
 
   return (
@@ -73,7 +77,7 @@ export function CorrelationHeatmap({
         <XAxis
           type="category"
           dataKey="x"
-          tick={{ fontSize: 12, fill: '#374151' }}
+          tick={{ fontSize: 12, fill: theme.tick }}
           axisLine={false}
           tickLine={false}
           tickMargin={8}
@@ -81,7 +85,7 @@ export function CorrelationHeatmap({
         <YAxis
           type="category"
           dataKey="y"
-          tick={{ fontSize: 12, fill: '#374151' }}
+          tick={{ fontSize: 12, fill: theme.tick }}
           axisLine={false}
           tickLine={false}
           width={60}
@@ -90,11 +94,14 @@ export function CorrelationHeatmap({
         />
         <Tooltip
           contentStyle={{
-            backgroundColor: '#fff',
-            border: '1px solid #e5e7eb',
+            backgroundColor: theme.tooltipBg,
+            border: `1px solid ${theme.tooltipBorder}`,
             borderRadius: '8px',
-            boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
+            boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.3)',
+            color: theme.tooltipText,
           }}
+          labelStyle={{ color: theme.tooltipText }}
+          itemStyle={{ color: theme.tooltipText }}
           formatter={(value: number) => [value.toFixed(3), 'Correlação']}
           labelFormatter={(label) => {
             const [x, y] = label.split('-')
@@ -192,6 +199,8 @@ export function SimpleCorrelationHeatmap({
   height = 500,
   onCellClick,
 }: CorrelationHeatmapProps) {
+  const isDark = useIsDark()
+
   if (!data.length || !currencies.length) return null
 
   const matrix = currencies.map(y =>
@@ -214,7 +223,7 @@ export function SimpleCorrelationHeatmap({
   const getTextColor = (value: number) => {
     const absValue = Math.abs(value)
     if (absValue > 0.5) return '#fff'
-    return '#1f2937'
+    return isDark ? '#e5e7eb' : '#1f2937'
   }
 
   const cellSize = Math.min(50, Math.floor((height - 80) / currencies.length))
@@ -224,12 +233,12 @@ export function SimpleCorrelationHeatmap({
       <div className="inline-flex" style={{ minWidth: 'max-content' }}>
         
         <div className="flex flex-col">
-          <div className={cn('flex items-center justify-center font-medium text-xs text-gray-500', `w-[${cellSize}px] h-[${cellSize}px]`)} />
+          <div className={cn('flex items-center justify-center font-medium text-xs text-gray-500 dark:text-gray-400', `w-[${cellSize}px] h-[${cellSize}px]`)} />
           {currencies.map((x) => (
             <div
               key={`header-${x}`}
               className={cn(
-                'flex items-center justify-center font-medium text-xs text-gray-500 border border-gray-200 dark:border-gray-700',
+                'flex items-center justify-center font-medium text-xs text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700',
                 `w-[${cellSize}px] h-[${cellSize}px]`
               )}
             >
@@ -243,7 +252,7 @@ export function SimpleCorrelationHeatmap({
           <div key={`row-${y}`} className="flex flex-col">
             <div
               className={cn(
-                'flex items-center justify-center font-medium text-xs text-gray-500 border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50',
+                'flex items-center justify-center font-medium text-xs text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50',
                 `w-[${cellSize}px] h-[${cellSize}px]`
               )}
             >

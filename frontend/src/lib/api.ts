@@ -173,6 +173,26 @@ export type HealthResponse = {
   services?: Record<string, { status: string }>
 }
 
+/**
+ * Currency info (from YAML config: name, symbol, countries)
+ */
+export type CurrencyInfo = {
+  code: string
+  name: string
+  symbol?: string
+  symbol_native?: string
+  priority?: string
+  category?: string
+  decimal_places?: number
+  countries?: string[]
+  sources?: string[]
+}
+
+export type CurrencyConfigResponse = {
+  base_currency: string
+  currencies: CurrencyInfo[]
+}
+
 // ==================== API Methods ====================
 
 /**
@@ -359,6 +379,22 @@ async function healthCheck() {
   return response.data
 }
 
+/**
+ * Get currency metadata (name, symbol, countries) from YAML config
+ */
+async function getCurrencyConfig() {
+  const response = await axiosInstance.get<CurrencyConfigResponse>('currencies/config/list')
+  return response.data
+}
+
+/**
+ * Get currencies registered in the database
+ */
+async function getCurrencies() {
+  const response = await axiosInstance.get<CurrencyInfo[]>('currencies/')
+  return response.data
+}
+
 // ==================== API Client with methods attached ====================
 
 type ApiClient = {
@@ -380,6 +416,8 @@ type ApiClient = {
   trainModels: typeof trainModels
   getCorrelation: typeof getCorrelation
   healthCheck: typeof healthCheck
+  getCurrencyConfig: typeof getCurrencyConfig
+  getCurrencies: typeof getCurrencies
 }
 
 /**
@@ -404,6 +442,8 @@ export const api: AxiosInstance & ApiClient = Object.assign(axiosInstance, {
   trainModels,
   getCorrelation,
   healthCheck,
+  getCurrencyConfig,
+  getCurrencies,
 })
 
 /**
@@ -428,4 +468,6 @@ export const apiClient: ApiClient = {
   trainModels,
   getCorrelation,
   healthCheck,
+  getCurrencyConfig,
+  getCurrencies,
 }

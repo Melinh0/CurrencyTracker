@@ -78,8 +78,12 @@ async def main():
         base_url="https://economia.awesomeapi.com.br", priority=1,
     )
 
-    # Histórico sintético: random walk diariário voltando para a média
-    end = datetime.utcnow().replace(hour=12, minute=0, second=0, microsecond=0)
+    # Histórico sintético: random walk diário voltando para a média.
+    # Termina ontem ao meio-dia para nenhum ponto ficar no futuro.
+    now = datetime.utcnow()
+    end = (now - timedelta(days=1)).replace(hour=12, minute=0, second=0, microsecond=0)
+    if end > now:
+        end = now
     start = end - timedelta(days=DAYS)
 
     total = 0
@@ -98,15 +102,17 @@ async def main():
                 price = price * math.exp(shock + reversion + season)
                 price = max(price, ref * 0.5)  # piso de segurança
 
-                bid = price * 0.9985
-                ask = price * 1.0015
+                spread_pct = random.uniform(0.18, 0.75)
+                half = spread_pct / 200.0
+                bid = price * (1 - half)
+                ask = price * (1 + half)
                 session.add(ExchangeRate(
                     base_currency_id=brl.id,
                     quote_currency_id=quote_ids[code],
                     rate=Decimal(f"{price:.8f}"),
                     bid=Decimal(f"{bid:.8f}"),
                     ask=Decimal(f"{ask:.8f}"),
-                    spread=Decimal("0.30"),
+                    spread=Decimal(f"{spread_pct:.4f}"),
                     rate_type=RateTypeEnum.COMMERCIAL,
                     source_id=source.id,
                     rate_timestamp=ts,
