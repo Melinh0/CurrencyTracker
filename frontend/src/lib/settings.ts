@@ -18,7 +18,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   darkMode: false,
   defaultQuote: 'USD',
   defaultRange: '30',
-  autoRefreshSeconds: 60,
+  autoRefreshSeconds: 30,
   showBollinger: true,
 }
 
