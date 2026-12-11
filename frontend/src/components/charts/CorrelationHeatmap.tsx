@@ -231,7 +231,7 @@ export function SimpleCorrelationHeatmap({
   return (
     <div className="overflow-x-auto">
       <div className="inline-flex" style={{ minWidth: 'max-content' }}>
-        
+
         <div className="flex flex-col">
           <div className={cn('flex items-center justify-center font-medium text-xs text-gray-500 dark:text-gray-400', `w-[${cellSize}px] h-[${cellSize}px]`)} />
           {currencies.map((x) => (
@@ -247,7 +247,6 @@ export function SimpleCorrelationHeatmap({
           ))}
         </div>
 
-        
         {currencies.map((y, yIndex) => (
           <div key={`row-${y}`} className="flex flex-col">
             <div

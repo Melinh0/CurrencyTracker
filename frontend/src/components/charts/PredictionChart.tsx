@@ -102,7 +102,6 @@ export function PredictionChart({
           />
           <Legend wrapperStyle={{ paddingTop: '20px', color: theme.tick }} />
 
-          
           <Area
             type="monotone"
             dataKey="upper_bound"
@@ -121,7 +120,6 @@ export function PredictionChart({
             isAnimationActive={false}
           />
 
-          
           <Line
             type="monotone"
             dataKey="predicted_rate"
@@ -133,7 +131,6 @@ export function PredictionChart({
             isAnimationActive={true}
           />
 
-          
           {currentRate && (
             <ReferenceLine
               y={currentRate}

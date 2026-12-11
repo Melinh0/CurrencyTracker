@@ -1,8 +1,3 @@
-# ============================================
-# CurrencyTracker - Twelve Data Source
-# ============================================
-# Documentação: https://twelvedata.com/docs
-# Requer API key: https://twelvedata.com/apikey
 
 import json
 import httpx
@@ -14,7 +9,6 @@ from .base import BaseSource, ExchangeRate, CollectionResult, RateType
 
 
 class TwelveDataSource(BaseSource):
-    """Fonte de dados da Twelve Data (REST)"""
 
     def __init__(self, api_key: str = "", timeout: float = 30.0):
         super().__init__(
@@ -22,12 +16,11 @@ class TwelveDataSource(BaseSource):
             base_url="https://api.twelvedata.com",
             api_key=api_key,
             timeout=timeout,
-            rate_limit=8  # 8 req/s
+            rate_limit=8
         )
         self.client = httpx.AsyncClient(timeout=timeout)
 
     async def fetch_rates(self, base: str, quotes: List[str]) -> CollectionResult:
-        """Busca taxas via REST API (price endpoint)"""
         start_time = datetime.utcnow()
         errors = []
         rates = []
@@ -44,7 +37,6 @@ class TwelveDataSource(BaseSource):
             )
 
         try:
-            # Twelve Data usa formato: BASE/QUOTE (ex: USD/BRL)
             symbols = []
             for quote in quotes:
                 if base == "BRL":
@@ -63,7 +55,6 @@ class TwelveDataSource(BaseSource):
             response.raise_for_status()
             data = response.json()
 
-            # Resposta: {"USD/BRL": {"price": "5.20", "currency_base": "USD", "currency_quote": "BRL"}, ...}
             for quote, symbol in zip(quotes, symbols):
                 if symbol in data:
                     try:
@@ -73,7 +64,6 @@ class TwelveDataSource(BaseSource):
                         if price <= 0:
                             continue
 
-                        # Twelve Data retorna: 1 BASE = X QUOTE
                         if base == "BRL":
                             price = Decimal("1") / price
 
@@ -108,23 +98,18 @@ class TwelveDataSource(BaseSource):
         )
 
     def parse_response(self, response: Dict[str, Any], base: str, quotes: List[str]) -> List[ExchangeRate]:
-        """Método abstrato - não usado diretamente"""
         return []
 
-    # ============================================
-    # REST API Additional Methods
-    # ============================================
 
     async def fetch_time_series(
         self,
         base: str,
         quote: str,
-        interval: str = "1min",  # 1min, 5min, 15min, 30min, 45min, 1h, 2h, 4h, 1day, 1week, 1month
+        interval: str = "1min",
         outputsize: int = 100,
         start_date: Optional[str] = None,
         end_date: Optional[str] = None
     ) -> List[ExchangeRate]:
-        """Busca série temporal via REST"""
         rates = []
 
         if not self.api_key:

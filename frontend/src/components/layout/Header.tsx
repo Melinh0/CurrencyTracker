@@ -11,6 +11,7 @@ const navigation = [
   { name: 'Visão Geral', href: '/', icon: 'Home' },
   { name: 'Comparação', href: '/comparison', icon: 'BarChart2' },
   { name: 'Previsões', href: '/predictions', icon: 'TrendingUp' },
+  { name: 'Assistente', href: '/assistant', icon: 'MessageSquare' },
   { name: 'Correlação', href: '/correlation', icon: 'GitBranch' },
   { name: 'Alertas', href: '/alerts', icon: 'Bell' },
 ]
@@ -39,7 +40,6 @@ export function Header() {
     updateSettings({ darkMode: next })
   }
 
-  // Busca alertas para o sino (ao montar e a cada 60s)
   useEffect(() => {
     let active = true
     const load = async () => {
@@ -96,7 +96,6 @@ export function Header() {
           </nav>
         </div>
 
-
         <div className="flex items-center gap-2">
 
           <Button
@@ -109,7 +108,7 @@ export function Header() {
             {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </Button>
 
-          {/* Sino de alertas com dados reais */}
+          {}
           <div className="relative">
             <Button
               variant="ghost"

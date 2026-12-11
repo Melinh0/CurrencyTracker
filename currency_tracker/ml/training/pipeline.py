@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - ML Training Pipeline
-# ============================================
 
 import mlflow
 import numpy as np
@@ -23,11 +20,10 @@ logger = structlog.get_logger()
 
 @dataclass
 class TrainingConfig:
-    """Configuração do pipeline de treino"""
     target_currency: str
     base_currency: str = "BRL"
     model_types: List[str] = None
-    prediction_horizon: int = 1  # dias
+    prediction_horizon: int = 1
     lookback_days: int = 365
     test_size: float = 0.2
     validation_size: float = 0.1
@@ -46,7 +42,6 @@ class TrainingConfig:
 
 
 class TrainingPipeline:
-    """Pipeline completo de treino de modelos"""
 
     def __init__(self, config: TrainingConfig):
         self.config = config
@@ -54,37 +49,29 @@ class TrainingPipeline:
         self.repository = RateRepository()
         self.feature_engineer = FeatureEngineer(config.feature_config)
 
-        # Setup MLflow
         mlflow.set_tracking_uri(self.settings.ml.mlflow_tracking_uri)
         mlflow.set_experiment(config.mlflow_experiment)
 
         self.results = {}
 
     async def initialize(self):
-        """Inicializa conexões"""
         await self.repository.initialize()
 
     async def close(self):
-        """Fecha conexões"""
         await self.repository.close()
 
     async def run(self) -> Dict[str, Any]:
-        """Executa pipeline completo"""
         logger.info("Starting training pipeline", config=asdict(self.config))
 
-        # 1. Carrega dados
         df = await self._load_data()
         if df is None or len(df) < self.config.min_training_samples:
             raise ValueError(f"Insufficient data: {len(df) if df is not None else 0} samples")
 
-        # 2. Cria features
         features_df = self._create_features(df)
 
-        # 3. Prepara dados de treino/validação/teste
         X_train, y_train, X_val, y_val, X_test, y_test, feature_names = \
             self._prepare_splits(features_df)
 
-        # 4. Treina modelos
         models_results = {}
         for model_type in self.config.model_types:
             try:
@@ -97,7 +84,6 @@ class TrainingPipeline:
                 logger.error("Model training failed", model_type=model_type, error=str(e))
                 models_results[model_type] = {"error": str(e)}
 
-        # 5. Avalia no teste
         test_results = {}
         for model_type, result in models_results.items():
             if "error" not in result:
@@ -106,12 +92,10 @@ class TrainingPipeline:
                 test_results[model_type] = test_metrics
                 logger.info("Test metrics", model_type=model_type, **test_metrics)
 
-        # 6. Seleciona melhor modelo
         best_model = self._select_best_model(test_results)
         if best_model and self.config.register_best:
             await self._register_model(best_model, test_results[best_model])
 
-        # 7. Treina ensemble se múltiplos modelos
         ensemble_result = None
         if len([m for m in models_results if "error" not in models_results[m]]) > 1:
             ensemble_result = await self._train_ensemble(
@@ -131,7 +115,6 @@ class TrainingPipeline:
         }
 
     async def _load_data(self) -> Optional[pd.DataFrame]:
-        """Carrega dados históricos do repositório"""
         end_date = datetime.utcnow()
         start_date = end_date - timedelta(days=self.config.lookback_days)
 
@@ -147,7 +130,6 @@ class TrainingPipeline:
             logger.warning("No rates found", pair=f"{self.config.base_currency}/{self.config.target_currency}")
             return None
 
-        # Converte para DataFrame
         data = []
         for r in rates:
             data.append({
@@ -161,7 +143,6 @@ class TrainingPipeline:
         df = pd.DataFrame(data)
         df = df.sort_values("timestamp").reset_index(drop=True)
 
-        # Remove duplicatas (mesmo timestamp)
         df = df.drop_duplicates(subset=["timestamp"], keep="last")
 
         logger.info("Data loaded", pair=f"{self.config.base_currency}/{self.config.target_currency}",
@@ -170,21 +151,16 @@ class TrainingPipeline:
         return df
 
     def _create_features(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Cria features a partir dos dados brutos"""
-        # Cria dataset com lags para modelos sequenciais
         df_lagged = create_lagged_dataset(
             df, "rate", n_lags=30, horizon=self.config.prediction_horizon
         )
 
-        # Features técnicas
         features_df = self.feature_engineer.create_features(
             df_lagged, target_col="rate", date_col="timestamp"
         )
 
-        # Adiciona target (próximo valor)
         features_df["target"] = df_lagged[f"target_h{self.config.prediction_horizon}"]
 
-        # Remove linhas com NaN
         features_df = features_df.dropna()
 
         logger.info("Features created", shape=features_df.shape, features=len(features_df.columns))
@@ -194,8 +170,6 @@ class TrainingPipeline:
         self,
         features_df: pd.DataFrame
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, List[str]]:
-        """Prepara splits treino/validação/teste (temporal)"""
-        # Ordena por tempo
         features_df = features_df.sort_index()
 
         n = len(features_df)
@@ -203,12 +177,10 @@ class TrainingPipeline:
         val_size = int(n * self.config.validation_size)
         train_size = n - test_size - val_size
 
-        # Split temporal (não aleatório!)
         train_df = features_df.iloc[:train_size]
         val_df = features_df.iloc[train_size:train_size + val_size]
         test_df = features_df.iloc[train_size + val_size:]
 
-        # Prepara X, y
         target_col = "target"
         exclude_cols = [target_col, "target_return", "timestamp", "date"]
         feature_cols = [c for c in features_df.columns if c not in exclude_cols]
@@ -236,9 +208,7 @@ class TrainingPipeline:
         y_val: np.ndarray,
         feature_names: List[str]
     ) -> Dict[str, Any]:
-        """Treina um modelo específico"""
         with mlflow.start_run(run_name=f"{self.config.target_currency}_{model_type}") as run:
-            # Config do modelo
             model_config = ModelConfig(
                 name=f"{self.config.target_currency}_{model_type}",
                 model_type=model_type,
@@ -249,10 +219,8 @@ class TrainingPipeline:
                 prediction_horizon=self.config.prediction_horizon
             )
 
-            # Cria e treina
             model = ModelFactory.create(model_config)
 
-            # Log params
             mlflow.log_params(model_config.hyperparameters)
             mlflow.log_param("model_type", model_type)
             mlflow.log_param("target_currency", self.config.target_currency)
@@ -261,7 +229,6 @@ class TrainingPipeline:
             mlflow.log_param("train_samples", len(X_train))
             mlflow.log_param("feature_count", len(feature_names))
 
-            # Treina com validation set para early stopping se suportado
             train_kwargs = {}
             if model_type in ["xgboost", "lightgbm"]:
                 train_kwargs["eval_set"] = [(X_val, y_val)]
@@ -270,22 +237,18 @@ class TrainingPipeline:
 
             train_metrics = model.train(X_train, y_train, **train_kwargs)
 
-            # Validação
             val_metrics = model.evaluate(X_val, y_val)
 
-            # Log metrics
             for k, v in train_metrics.items():
                 mlflow.log_metric(f"train_{k}", v)
             for k, v in val_metrics.items():
                 mlflow.log_metric(f"val_{k}", v)
 
-            # Salva modelo como artifact
             model_path = f"models/{model_type}"
             os.makedirs(model_path, exist_ok=True)
             model.save(f"{model_path}/model.pkl")
             mlflow.log_artifacts(model_path, artifact_path="model")
 
-            # Salva scaler
             import joblib
             joblib.dump(self.feature_engineer.scaler, f"{model_path}/scaler.pkl")
             mlflow.log_artifact(f"{model_path}/scaler.pkl", artifact_path="model")
@@ -300,7 +263,6 @@ class TrainingPipeline:
             }
 
     def _get_default_hyperparams(self, model_type: str) -> Dict[str, Any]:
-        """Retorna hiperparâmetros padrão por tipo"""
         defaults = {
             "ridge": {"alpha": 1.0},
             "lasso": {"alpha": 0.1},
@@ -354,7 +316,6 @@ class TrainingPipeline:
         return defaults.get(model_type, {})
 
     def _select_best_model(self, test_results: Dict[str, Dict]) -> Optional[str]:
-        """Seleciona melhor modelo baseado no RMSE"""
         if not test_results:
             return None
 
@@ -363,7 +324,6 @@ class TrainingPipeline:
         return best_model
 
     async def _register_model(self, model_type: str, metrics: Dict):
-        """Registra melhor modelo no registry"""
         result = self.results.get(model_type)
         if not result:
             return
@@ -372,7 +332,7 @@ class TrainingPipeline:
             name=f"{self.config.target_currency}_{model_type}",
             version="1.0.0",
             model_type=model_type,
-            target_currency_id=0,  # Será preenchido pelo repository
+            target_currency_id=0,
             base_currency_id=0,
             hyperparameters=json.dumps(result["model_config"].hyperparameters),
             train_mae=metrics.get("mae"),
@@ -400,8 +360,6 @@ class TrainingPipeline:
         y_val: np.ndarray,
         feature_names: List[str]
     ) -> Dict:
-        """Treina ensemble dos melhores modelos"""
-        # Seleciona modelos sem erro
         valid_models = {
             k: v for k, v in models_results.items()
             if "error" not in v
@@ -410,7 +368,6 @@ class TrainingPipeline:
         if len(valid_models) < 2:
             return None
 
-        # Config do ensemble
         ensemble_config = ModelConfig(
             name=f"{self.config.target_currency}_ensemble",
             model_type="ensemble",
@@ -452,14 +409,12 @@ class TrainingPipeline:
             }
 
 
-# Função de conveniência
 async def train_currency_model(
     target_currency: str,
     base_currency: str = "BRL",
     model_types: List[str] = None,
     **kwargs
 ) -> Dict:
-    """Treina modelo para uma moeda"""
     config = TrainingConfig(
         target_currency=target_currency,
         base_currency=base_currency,

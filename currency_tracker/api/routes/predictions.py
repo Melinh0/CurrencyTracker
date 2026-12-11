@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - Predictions API Routes
-# ============================================
 
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status, BackgroundTasks
@@ -30,8 +27,6 @@ async def generate_prediction(
     request: PredictionRequest,
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Gera previsão para um par de moedas"""
-    # Inicializa serviço se necessário
     if not prediction_service.repository._session_factory:
         await prediction_service.initialize()
 
@@ -50,7 +45,6 @@ async def generate_prediction(
                 detail=result["error"]
             )
 
-        # Converte para schema
         predictions = [
             {
                 "day": p["day"],
@@ -93,7 +87,6 @@ async def generate_batch_predictions(
     quotes: List[str] = Query(..., min_length=1),
     horizon_days: int = Query(default=7, ge=1, le=90)
 ):
-    """Gera previsões para múltiplas moedas"""
     if not prediction_service.repository._session_factory:
         await prediction_service.initialize()
 
@@ -119,7 +112,6 @@ async def get_latest_prediction(
     model_id: Optional[int] = Query(default=None),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Busca última previsão salva"""
     if not prediction_service.repository._session_factory:
         await prediction_service.initialize()
 
@@ -151,9 +143,6 @@ async def get_latest_prediction(
     )
 
 
-# ============================================
-# Training Routes
-# ============================================
 
 @router.post(
     "/train",
@@ -166,8 +155,6 @@ async def train_model(
     request: TrainingRequest,
     background_tasks: BackgroundTasks
 ):
-    """Inicia treino de modelo em background"""
-    # Adiciona task em background
     background_tasks.add_task(
         _train_model_task,
         request.target_currency,
@@ -199,7 +186,6 @@ async def _train_model_task(
     test_size: float,
     min_training_samples: int
 ):
-    """Task de treino em background"""
     try:
         result = await train_currency_model(
             target_currency=target_currency,
@@ -225,7 +211,6 @@ async def list_models(
     target_currency: str = Query(..., pattern="^[A-Z]{3}$"),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Lista modelos treinados para uma moeda"""
     models = await repo.get_models_for_currency(target_currency)
     return [ModelResponse.model_validate(m) for m in models]
 
@@ -241,7 +226,6 @@ async def get_active_model(
     base: str = Query(default="BRL", pattern="^[A-Z]{3}$"),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Busca modelo ativo para um par"""
     model = await repo.get_active_model(quote, base)
 
     if not model:
@@ -253,20 +237,15 @@ async def get_active_model(
     return ModelResponse.model_validate(model)
 
 
-# Import datetime
 from datetime import datetime, timedelta
 
 
-# ============================================
-# Rotas compatíveis com o frontend (path params)
-# ============================================
 
 import numpy as np
 from pydantic import BaseModel as _PydanticBaseModel
 
 
 class FrontendPredictionRequest(_PydanticBaseModel):
-    """Body enviado pelo frontend em POST /predictions"""
     base_currency: str = "BRL"
     quote_currency: str
     horizon_days: int = 7
@@ -281,10 +260,6 @@ async def _statistical_forecast(
     model_type: str = "auto",
     confidence_level: float = 0.95,
 ) -> dict:
-    """
-    Previsão estatística (tendência linear + bandas de confiança),
-    usada quando não há modelo ML treinado disponível.
-    """
     base = base.upper()
     quote = quote.upper()
 
@@ -301,9 +276,8 @@ async def _statistical_forecast(
     rates = sorted(rates, key=lambda r: r.rate_timestamp)
     ts = np.array([r.rate_timestamp.timestamp() for r in rates], dtype=float)
     y = np.array([float(r.rate) for r in rates], dtype=float)
-    x = (ts - ts[0]) / 86400.0  # dias desde o início
+    x = (ts - ts[0]) / 86400.0
 
-    # Tendência linear
     coef = np.polyfit(x, y, 1)
     fitted = np.polyval(coef, x)
     resid = y - fitted
@@ -319,7 +293,6 @@ async def _statistical_forecast(
     for h in range(1, horizon_days + 1):
         xh = last_x + h
         pred = float(np.polyval(coef, xh))
-        # Banda cresce com o horizonte (incerteza acumulada)
         band = z * rmse * np.sqrt(1.0 + (h / max(n, 1)) * 30.0)
         date = (datetime.utcfromtimestamp(last_ts) + timedelta(days=h)).date().isoformat()
         predictions.append({
@@ -359,7 +332,6 @@ async def get_prediction_by_path(
     confidence_level: float = Query(default=0.95, ge=0.5, le=0.99),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Previsão para um par via path params (compatível com o frontend)"""
     return await _statistical_forecast(
         repo, base, quote, horizon_days, model_type, confidence_level
     )
@@ -377,7 +349,6 @@ async def generate_prediction_frontend(
     request: FrontendPredictionRequest,
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Gera previsão a partir do body do frontend"""
     return await _statistical_forecast(
         repo,
         request.base_currency,

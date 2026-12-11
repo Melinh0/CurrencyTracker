@@ -1,13 +1,7 @@
 import axios, { type AxiosInstance } from 'axios'
 
-/**
- * API base URL from environment or default
- */
 const API_BASE_URL = import.meta.env?.VITE_API_URL || 'http://localhost:8000/api/v1'
 
-/**
- * Create axios instance for API calls
- */
 const axiosInstance: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
   timeout: 10000,
@@ -16,7 +10,6 @@ const axiosInstance: AxiosInstance = axios.create({
   },
 })
 
-// Request interceptor for adding auth token
 axiosInstance.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('authToken')
@@ -28,7 +21,6 @@ axiosInstance.interceptors.request.use(
   (error) => Promise.reject(error)
 )
 
-// Response interceptor for error handling
 axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -40,11 +32,6 @@ axiosInstance.interceptors.response.use(
   }
 )
 
-// ==================== Types ====================
-
-/**
- * Exchange rate response
- */
 export type ExchangeRateLatest = {
   base: string
   quote: string
@@ -56,9 +43,6 @@ export type ExchangeRateLatest = {
   source?: string
 }
 
-/**
- * Rate statistics
- */
 export type RateStatistics = {
   base?: string
   quote?: string
@@ -70,9 +54,6 @@ export type RateStatistics = {
   volatility?: number
 }
 
-/**
- * Alert response type
- */
 export type AlertResponse = {
   id: number
   name: string
@@ -94,9 +75,6 @@ export type AlertResponse = {
   webhook_url?: string
 }
 
-/**
- * Alert creation request type
- */
 export type AlertCreateRequest = {
   name: string
   description?: string
@@ -114,9 +92,6 @@ export type AlertCreateRequest = {
   webhook_url?: string
 }
 
-/**
- * Prediction response type
- */
 export type PredictionResponse = {
   predictions: Array<{
     date: string
@@ -134,9 +109,6 @@ export type PredictionResponse = {
   horizon_days: number
 }
 
-/**
- * Prediction request type
- */
 export type PredictionRequest = {
   base_currency: string
   quote_currency: string
@@ -144,9 +116,6 @@ export type PredictionRequest = {
   model_type?: string
 }
 
-/**
- * Model response type
- */
 export type ModelResponse = {
   uuid?: string
   model_type: string
@@ -164,18 +133,61 @@ export type ModelResponse = {
   val_rmse?: number
 }
 
-/**
- * Health check response
- */
+export type SimulationResponse = {
+  base: string
+  quote: string
+  amount: number
+  amount_in_quote: boolean
+  invested_base: number
+  units: number
+  current_rate: number
+  horizon_days: number
+  confidence_level: number
+  model?: { model_type?: string; name?: string }
+  generated_at: string
+  predictions: Array<{
+    day: number
+    date: string
+    predicted_rate: number
+    lower_bound: number
+    upper_bound: number
+    future_value: number
+    future_value_lower: number
+    future_value_upper: number
+    pnl: number
+    pnl_pct: number
+  }>
+  final: {
+    day: number
+    date: string
+    predicted_rate: number
+    predicted_rate_lower: number
+    predicted_rate_upper: number
+    future_value: number
+    future_value_lower: number
+    future_value_upper: number
+    pnl: number
+    pnl_pct: number
+    verdict: 'valoriza' | 'desvaloriza' | 'estavel'
+  }
+}
+
+export type ChatResponse = {
+  reply: string
+  intent: string
+  simulation?: SimulationResponse
+  prediction?: PredictionResponse
+  context?: Record<string, unknown>
+  horizon_options?: number[]
+  suggestions: string[]
+}
+
 export type HealthResponse = {
   status: 'healthy' | 'unhealthy'
   version: string
   services?: Record<string, { status: string }>
 }
 
-/**
- * Currency info (from YAML config: name, symbol, countries)
- */
 export type CurrencyInfo = {
   code: string
   name: string
@@ -193,19 +205,11 @@ export type CurrencyConfigResponse = {
   currencies: CurrencyInfo[]
 }
 
-// ==================== API Methods ====================
-
-/**
- * Get latest exchange rates
- */
 async function getLatestRates(baseCurrency: string) {
   const response = await axiosInstance.get<ExchangeRateLatest[]>(`rates/${baseCurrency}/latest`)
   return response.data
 }
 
-/**
- * Get exchange rate history
- */
 async function getRatesHistory(params: {
   base: string
   quote: string
@@ -220,9 +224,6 @@ async function getRatesHistory(params: {
   return response.data
 }
 
-/**
- * Get exchange rate history (legacy signature)
- */
 async function getRateHistory(
   baseCurrency: string,
   quoteCurrency: string,
@@ -235,9 +236,6 @@ async function getRateHistory(
   return response.data
 }
 
-/**
- * Get rate statistics
- */
 async function getRateStatistics(
   baseCurrency: string,
   quoteCurrency: string,
@@ -250,65 +248,41 @@ async function getRateStatistics(
   return response.data
 }
 
-/**
- * Collect new rate data
- */
 async function collect(baseCurrency: string) {
   const response = await axiosInstance.post('rates/collect', { base: baseCurrency })
   return response.data
 }
 
-/**
- * Get all alerts
- */
 async function getAlerts() {
   const response = await axiosInstance.get<AlertResponse[]>('alerts')
   return response.data
 }
 
-/**
- * Get single alert by ID
- */
 async function getAlert(id: number) {
   const response = await axiosInstance.get<AlertResponse>(`alerts/${id}`)
   return response.data
 }
 
-/**
- * Create new alert
- */
 async function createAlert(data: AlertCreateRequest) {
   const response = await axiosInstance.post<AlertResponse>('alerts', data)
   return response.data
 }
 
-/**
- * Update existing alert
- */
 async function updateAlert(id: number, data: Partial<AlertCreateRequest>) {
   const response = await axiosInstance.patch<AlertResponse>(`alerts/${id}`, data)
   return response.data
 }
 
-/**
- * Delete alert
- */
 async function deleteAlert(id: number) {
   const response = await axiosInstance.delete(`alerts/${id}`)
   return response.data
 }
 
-/**
- * Toggle alert status
- */
 async function toggleAlert(id: number) {
   const response = await axiosInstance.patch<AlertResponse>(`alerts/${id}/toggle`)
   return response.data
 }
 
-/**
- * Get predictions
- */
 async function getPrediction(
   baseCurrency: string,
   quoteCurrency: string,
@@ -322,25 +296,16 @@ async function getPrediction(
   return response.data
 }
 
-/**
- * Generate prediction
- */
 async function generatePrediction(request: PredictionRequest) {
   const response = await axiosInstance.post<PredictionResponse>('predictions', request)
   return response.data
 }
 
-/**
- * Get available models
- */
 async function getModels() {
   const response = await axiosInstance.get<ModelResponse[]>('models')
   return response.data
 }
 
-/**
- * Train model
- */
 async function trainModels(params: {
   base_currency: string
   quote_currency: string
@@ -352,9 +317,6 @@ async function trainModels(params: {
   return response.data
 }
 
-/**
- * Get correlation data
- */
 async function getCorrelation(
   baseCurrencies: string[],
   days: number = 90
@@ -371,31 +333,37 @@ async function getCorrelation(
   return response.data
 }
 
-/**
- * Health check
- */
+async function assistantChat(message: string, context?: Record<string, unknown>) {
+  const response = await axiosInstance.post<ChatResponse>('assistant/chat', { message, context })
+  return response.data
+}
+
+async function simulateTrade(params: {
+  base_currency: string
+  quote_currency: string
+  amount: number
+  amount_in_quote?: boolean
+  horizon_days: number
+  confidence_level?: number
+}) {
+  const response = await axiosInstance.post<SimulationResponse>('assistant/simulate', params)
+  return response.data
+}
+
 async function healthCheck() {
   const response = await axiosInstance.get<HealthResponse>('health')
   return response.data
 }
 
-/**
- * Get currency metadata (name, symbol, countries) from YAML config
- */
 async function getCurrencyConfig() {
   const response = await axiosInstance.get<CurrencyConfigResponse>('currencies/config/list')
   return response.data
 }
 
-/**
- * Get currencies registered in the database
- */
 async function getCurrencies() {
   const response = await axiosInstance.get<CurrencyInfo[]>('currencies/')
   return response.data
 }
-
-// ==================== API Client with methods attached ====================
 
 type ApiClient = {
   getLatestRates: typeof getLatestRates
@@ -415,14 +383,13 @@ type ApiClient = {
   getModels: typeof getModels
   trainModels: typeof trainModels
   getCorrelation: typeof getCorrelation
+  assistantChat: typeof assistantChat
+  simulateTrade: typeof simulateTrade
   healthCheck: typeof healthCheck
   getCurrencyConfig: typeof getCurrencyConfig
   getCurrencies: typeof getCurrencies
 }
 
-/**
- * API client with all methods attached to axios instance
- */
 export const api: AxiosInstance & ApiClient = Object.assign(axiosInstance, {
   getLatestRates,
   getRateHistory,
@@ -441,14 +408,13 @@ export const api: AxiosInstance & ApiClient = Object.assign(axiosInstance, {
   getModels,
   trainModels,
   getCorrelation,
+  assistantChat,
+  simulateTrade,
   healthCheck,
   getCurrencyConfig,
   getCurrencies,
 })
 
-/**
- * API client with all methods separately exported
- */
 export const apiClient: ApiClient = {
   getLatestRates,
   getRateHistory,
@@ -467,6 +433,8 @@ export const apiClient: ApiClient = {
   getModels,
   trainModels,
   getCorrelation,
+  assistantChat,
+  simulateTrade,
   healthCheck,
   getCurrencyConfig,
   getCurrencies,

@@ -45,7 +45,6 @@ export function Comparison() {
     fetchData()
   }, [fetchData])
 
-  // Metadados das moedas (nome, países)
   useEffect(() => {
     api.getCurrencyConfig()
       .then(cfg => {
@@ -85,7 +84,6 @@ export function Comparison() {
                 limit: 1000,
               })
 
-              // A API retorna do mais recente para o mais antigo: ordena antes de calcular
               const sorted = [...history].sort(
                 (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
               )
@@ -169,7 +167,6 @@ export function Comparison() {
         </div>
       )}
 
-      
       <Card>
         <CardHeader>
           <CardTitle>Variação Percentual vs {baseCurrency}</CardTitle>
@@ -189,7 +186,6 @@ export function Comparison() {
         </CardContent>
       </Card>
 
-      
       <Card>
         <CardHeader>
           <CardTitle>Detalhes das Taxas</CardTitle>
@@ -270,7 +266,6 @@ export function Comparison() {
         </CardContent>
       </Card>
 
-      
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: 'Melhor Performance', value: comparisonData[0]?.quote || '—', change: comparisonData[0]?.change_pct },

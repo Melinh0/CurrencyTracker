@@ -1,8 +1,3 @@
-# ============================================
-# CurrencyTracker - Model Registry (stub)
-# ============================================
-# Implementação mínima para permitir importação do pacote.
-# Substitua por implementações reais de ML quando disponíveis.
 
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -13,7 +8,6 @@ logger = structlog.get_logger()
 
 @dataclass
 class ModelConfig:
-    """Configuração de um modelo de ML"""
     name: str = ""
     model_type: str = "xgboost"
     hyperparameters: Dict[str, Any] = field(default_factory=dict)
@@ -27,7 +21,6 @@ class ModelConfig:
 
 
 class BaseModel:
-    """Classe base para modelos de ML"""
 
     def __init__(self, config: ModelConfig):
         self.config = config
@@ -83,7 +76,6 @@ class EnsembleModel(BaseModel):
 
 
 class ModelFactory:
-    """Fábrica de modelos"""
 
     _registry: Dict[str, type] = {
         "xgboost": XGBoostModel,

@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - InfluxDB Client
-# ============================================
 
 from datetime import datetime
 from typing import List, Optional, Dict, Any
@@ -15,7 +12,6 @@ logger = structlog.get_logger()
 
 
 class InfluxDBClient:
-    """Cliente InfluxDB para dados de série temporal"""
 
     def __init__(
         self,
@@ -39,7 +35,6 @@ class InfluxDBClient:
         self._connected = False
 
     async def connect(self):
-        """Conecta ao InfluxDB"""
         if self._connected:
             return
 
@@ -51,7 +46,6 @@ class InfluxDBClient:
                 timeout=30000
             )
 
-            # Write API assíncrono para alta performance
             self._write_api = self._client.write_api(
                 write_options=WriteOptions(
                     batch_size=5000,
@@ -66,7 +60,6 @@ class InfluxDBClient:
 
             self._query_api = self._client.query_api()
 
-            # Testa conexão
             buckets_api = self._client.buckets_api()
             buckets = buckets_api.find_buckets().buckets
             bucket_names = [b.name for b in buckets]
@@ -85,7 +78,6 @@ class InfluxDBClient:
             raise
 
     async def close(self):
-        """Fecha conexão"""
         if self._write_api:
             self._write_api.close()
         if self._client:
@@ -97,12 +89,8 @@ class InfluxDBClient:
         if not self._connected:
             raise RuntimeError("InfluxDB not connected. Call connect() first.")
 
-    # ============================================
-    # Write Operations
-    # ============================================
 
     async def write_rate(self, rate: ExchangeRate):
-        """Escreve uma taxa no InfluxDB"""
         self._ensure_connected()
 
         try:
@@ -122,7 +110,6 @@ class InfluxDBClient:
 
             point = point.time(rate.timestamp)
 
-            # Write assíncrono (non-blocking)
             self._write_api.write(bucket=self.bucket, org=self.org, record=point)
 
         except Exception as e:
@@ -130,7 +117,6 @@ class InfluxDBClient:
             raise
 
     async def write_rates_batch(self, rates: List[ExchangeRate]):
-        """Escreve múltiplas taxas em batch"""
         self._ensure_connected()
 
         if not rates:
@@ -175,7 +161,6 @@ class InfluxDBClient:
         confidence_level: float = 95.0,
         horizon_days: Optional[int] = None
     ):
-        """Escreve previsão no bucket de predições"""
         self._ensure_connected()
 
         try:
@@ -202,13 +187,9 @@ class InfluxDBClient:
             raise
 
     async def flush(self):
-        """Força flush do buffer de escrita"""
         if self._write_api:
             self._write_api.flush()
 
-    # ============================================
-    # Query Operations
-    # ============================================
 
     async def query_rates(
         self,
@@ -217,10 +198,9 @@ class InfluxDBClient:
         start: datetime,
         end: Optional[datetime] = None,
         source: Optional[str] = None,
-        aggregate: Optional[str] = None,  # mean, min, max, last
-        window: Optional[str] = None      # 1m, 5m, 1h, 1d
+        aggregate: Optional[str] = None,
+        window: Optional[str] = None
     ) -> List[Dict[str, Any]]:
-        """Consulta taxas históricas"""
         self._ensure_connected()
 
         end = end or datetime.utcnow()
@@ -247,7 +227,6 @@ class InfluxDBClient:
             if result.empty:
                 return []
 
-            # Converte DataFrame para lista de dicts
             records = []
             for _, row in result.iterrows():
                 records.append({
@@ -266,7 +245,6 @@ class InfluxDBClient:
             raise
 
     async def query_latest_rate(self, base: str, quote: str, source: Optional[str] = None) -> Optional[Dict]:
-        """Busca taxa mais recente"""
         self._ensure_connected()
 
         flux = f'''
@@ -308,7 +286,6 @@ class InfluxDBClient:
         start: datetime,
         end: Optional[datetime] = None
     ) -> Dict[str, Any]:
-        """Calcula estatísticas via Flux"""
         self._ensure_connected()
 
         end = end or datetime.utcnow()
@@ -369,33 +346,23 @@ class InfluxDBClient:
         end: Optional[datetime] = None,
         window: str = "1h"
     ) -> Dict[str, float]:
-        """Calcula correlação entre pares"""
-        # Esta é uma query complexa - simplificada aqui
-        # Em produção, usar Flux join ou calcular no Python
         correlations = {}
         for quote in quotes:
             if quote == base:
                 continue
-            # Placeholder - implementar correlação real
             correlations[f"{base}/{quote}"] = 0.0
         return correlations
 
-    # ============================================
-    # Utility Methods
-    # ============================================
 
     async def health_check(self) -> bool:
-        """Verifica saúde da conexão"""
         try:
             if not self._connected:
                 return False
-            # Ping simples
             self._client.ping()
             return True
         except Exception:
             return False
 
     def get_client(self) -> InfluxClient:
-        """Retorna cliente bruto para operações avançadas"""
         self._ensure_connected()
         return self._client

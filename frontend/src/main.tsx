@@ -5,7 +5,6 @@ import App from './App'
 import { initTheme } from './lib/settings'
 import './index.css'
 
-// Aplica o tema salvo (ou preferência do sistema) antes do primeiro render
 initTheme()
 
 if ('serviceWorker' in navigator) {

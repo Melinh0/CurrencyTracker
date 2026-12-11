@@ -1,7 +1,3 @@
-# ============================================
-# CurrencyTracker - ExchangeRate-API Source
-# ============================================
-# Documentação: https://www.exchangerate-api.com/docs/overview
 
 import httpx
 from typing import List, Dict, Any
@@ -12,15 +8,12 @@ from .base import BaseSource, ExchangeRate, CollectionResult, RateType
 
 
 class ExchangeRateAPISource(BaseSource):
-    """Fonte de dados da ExchangeRate-API (160+ moedas)"""
 
     def __init__(self, api_key: str = "", timeout: float = 30.0):
-        # Se não tem chave, usa versão gratuita (limitada)
         base_url = "https://v6.exchangerate-api.com/v6"
         if api_key:
             base_url = f"{base_url}/{api_key}"
         else:
-            # Versão gratuita sem chave (apenas USD como base)
             base_url = "https://open.er-api.com/v6"
 
         super().__init__(
@@ -28,19 +21,17 @@ class ExchangeRateAPISource(BaseSource):
             base_url=base_url,
             api_key=api_key,
             timeout=timeout,
-            rate_limit=5  # 5 req/s
+            rate_limit=5
         )
         self.client = httpx.AsyncClient(timeout=timeout)
         self._has_key = bool(api_key)
 
     async def fetch_rates(self, base: str, quotes: List[str]) -> CollectionResult:
-        """Busca taxas da ExchangeRate-API"""
         start_time = datetime.utcnow()
         errors = []
         rates = []
 
         try:
-            # Versão gratuita só suporta USD como base
             if not self._has_key and base != "USD":
                 errors.append("Free tier only supports USD as base currency")
                 return CollectionResult(
@@ -52,7 +43,6 @@ class ExchangeRateAPISource(BaseSource):
                     timestamp=datetime.utcnow()
                 )
 
-            # Endpoint: /latest/{BASE}
             url = f"{self.base_url}/latest/{base}"
 
             self._rate_limit_wait()
@@ -84,7 +74,6 @@ class ExchangeRateAPISource(BaseSource):
         )
 
     def parse_response(self, response: Dict[str, Any], base: str, quotes: List[str]) -> List[ExchangeRate]:
-        """Converte resposta da ExchangeRate-API em ExchangeRate"""
         rates = []
 
         conversion_rates = response.get("conversion_rates", {})
@@ -100,10 +89,6 @@ class ExchangeRateAPISource(BaseSource):
                 if rate <= 0:
                     continue
 
-                # Se base não é USD e não temos chave, a API retorna base=USD
-                # Precisamos converter: 1 BASE = X QUOTE
-                # API retorna: 1 USD = X QUOTE
-                # Se base=BRL: 1 BRL = (1 USD / X BRL) * X QUOTE = X QUOTE / X BRL
                 if not self._has_key and base != "USD":
                     base_rate = Decimal(str(conversion_rates.get(base, 0)))
                     if base_rate > 0:
@@ -132,11 +117,10 @@ class ExchangeRateAPISource(BaseSource):
         return rates
 
     async def fetch_historical(self, base: str, quote: str, date: str) -> List[ExchangeRate]:
-        """Busca taxa histórica para uma data específica (YYYY-MM-DD)"""
         rates = []
 
         if not self._has_key:
-            return rates  # Histórico só na versão paga
+            return rates
 
         try:
             url = f"{self.base_url}/history/{base}/{date}"
@@ -167,7 +151,6 @@ class ExchangeRateAPISource(BaseSource):
         return rates
 
     async def get_supported_currencies(self) -> Dict[str, str]:
-        """Retorna moedas suportadas (código -> nome)"""
         try:
             url = f"{self.base_url}/codes"
             self._rate_limit_wait()

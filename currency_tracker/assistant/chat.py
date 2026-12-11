@@ -1,0 +1,466 @@
+import re
+import unicodedata
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any, Dict, Optional
+
+import structlog
+
+from currency_tracker.api.routes.predictions import _statistical_forecast
+from currency_tracker.config.settings import get_currency_config, get_settings
+from currency_tracker.storage.repository import RateRepository
+
+logger = structlog.get_logger()
+
+_EXTRA_ALIASES = {
+    "dolar": "USD", "dólar": "USD", "dolar americano": "USD", "dólar americano": "USD",
+    "usd": "USD", "dollar": "USD", "dollars": "USD",
+    "euro": "EUR", "euros": "EUR", "eur": "EUR",
+    "libra": "GBP", "libra esterlina": "GBP", "gbp": "GBP",
+    "iene": "JPY", "iene japonês": "JPY", "iene japões": "JPY", "jpy": "JPY", "yen": "JPY",
+    "franco": "CHF", "franco suico": "CHF", "franco suíço": "CHF", "chf": "CHF",
+    "yuan": "CNY", "yuan chinês": "CNY", "cny": "CNY",
+    "rupia": "INR", "rupia indiana": "INR", "inr": "INR",
+    "rand": "ZAR", "rand sul-africano": "ZAR", "zar": "ZAR",
+    "peso argentino": "ARS", "ars": "ARS",
+    "peso chileno": "CLP", "clp": "CLP",
+    "peso colombiano": "COP", "cop": "COP",
+    "peso mexicano": "MXN", "mxn": "MXN",
+    "rublo": "RUB", "rublo russo": "RUB", "rub": "RUB",
+    "dolar australiano": "AUD", "aud": "AUD",
+    "dolar canadense": "CAD", "cad": "CAD",
+    "lira turca": "TRY", "try": "TRY",
+    "real": "BRL", "reais": "BRL", "brl": "BRL",
+}
+
+
+def _normalize(text: str) -> str:
+    text = unicodedata.normalize("NFD", text)
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+    return text.lower().strip()
+
+
+def _build_alias_map() -> Dict[str, str]:
+    aliases = dict(_EXTRA_ALIASES)
+    try:
+        cfg = get_currency_config()
+        for cur in cfg.currencies:
+            code = str(cur.get("code", "")).upper()
+            name = str(cur.get("name", ""))
+            if code and name:
+                aliases[_normalize(name)] = code
+                aliases[code.lower()] = code
+    except Exception as e:
+        logger.warning("assistant: não foi possível carregar currencies.yaml", error=str(e))
+    return aliases
+
+
+ALIASES = _build_alias_map()
+
+_NUM = r"\d+(?:[.,]\d+)?(?:\.\d{3})*(?:,\d+)?|\d+(?:,\d+)?"
+
+
+def parse_number_pt(raw: str) -> float:
+    raw = raw.strip()
+    if "," in raw:
+        raw = raw.replace(".", "").replace(",", ".")
+    else:
+        parts = raw.split(".")
+        if len(parts) > 2 or (len(parts) == 2 and len(parts[1]) == 3):
+            raw = raw.replace(".", "")
+    return float(raw)
+
+
+def _quote_alias_pattern(quote: str) -> str:
+    q_aliases = [a for a, c in ALIASES.items() if c == quote]
+    return "|".join(re.escape(a) for a in q_aliases)
+
+
+def _find_currency(text: str, base: str = "BRL") -> Optional[str]:
+    norm = _normalize(text)
+    matches = []
+    for alias in sorted(ALIASES, key=len, reverse=True):
+        if re.search(r"\b" + re.escape(alias) + r"(?:s|es)?\b", norm):
+            matches.append(ALIASES[alias])
+    for code in {v for v in ALIASES.values()}:
+        if re.search(r"\b" + code.lower() + r"\b", norm):
+            matches.append(code)
+    non_base = [m for m in matches if m != base.upper()]
+    return (non_base or matches or [None])[0]
+
+
+def _find_amount(text: str, quote: Optional[str]) -> tuple:
+    norm = _normalize(text)
+    m = re.search(r"(?:r\$|reais?)\s*(" + _NUM + r")", norm) or re.search(
+        r"(" + _NUM + r")\s*(?:r\$|reais?)", norm
+    )
+    if m:
+        return parse_number_pt(m.group(1)), False
+    if quote:
+        pattern = r"(" + _NUM + r")\s*(?:" + _quote_alias_pattern(quote) + r")(?:s|es)?\b"
+        m = re.search(pattern, norm)
+        if m:
+            return parse_number_pt(m.group(1)), True
+    if re.search(r"\b(compr\w+|simul\w+|invest\w+)\b", norm):
+        m = re.search(r"(" + _NUM + r")", norm)
+        if m:
+            return parse_number_pt(m.group(1)), False
+    return None, False
+
+
+def _find_horizon(text: str) -> Optional[int]:
+    norm = _normalize(text)
+    m = re.search(r"(\d+)\s*dias?\b", norm)
+    if m:
+        return max(1, min(90, int(m.group(1))))
+    m = re.search(r"(\d+)\s*semanas?\b", norm)
+    if m:
+        return max(1, min(90, int(m.group(1)) * 7))
+    m = re.search(r"(\d+)\s*mes(?:es)?\b", norm)
+    if m:
+        return max(1, min(90, int(m.group(1)) * 30))
+    if re.search(r"\b(uma|um)\s*semana\b", norm):
+        return 7
+    if re.search(r"\b(um|uma)\s*mes\b", norm):
+        return 30
+    if re.search(r"\bamanha\b", norm):
+        return 1
+    return None
+
+
+@dataclass
+class ParsedMessage:
+    intent: str
+    quote: Optional[str] = None
+    amount: Optional[float] = None
+    amount_in_quote: bool = False
+    horizon_days: Optional[int] = None
+    raw: str = ""
+
+
+_SIMULATE_RE = re.compile(
+    r"\b(compr\w+|simul\w+|invest\w+|vale a pena|quanto (?:eu )?vou ter|"
+    r"valoriz\w+|desvaloriz\w+|vender\w+|trocar\w+)\b"
+)
+_PREDICT_RE = re.compile(
+    r"\b(previs\w+|proje\w+|projeç\w+|como (?:vai|fica|está|esta)\w*|vai subir|vai cair|"
+    r"tend[êe]ncia|expectativa|projecao|prever|futuro)\b"
+)
+_GREETING_RE = re.compile(r"\b(oi|ol[aá]|e a[ií]|bom dia|boa tarde|boa noite|hey)\b")
+_HELP_RE = re.compile(r"\b(ajuda|help|como funciona|o que voc[eê] faz|comandos|menu)\b")
+
+
+def parse_message(message: str, context: Optional[Dict[str, Any]] = None) -> ParsedMessage:
+    text = message or ""
+    norm = _normalize(text)
+    base = get_settings().base_currency.upper()
+    quote = _find_currency(text, base)
+    amount, amount_in_quote = _find_amount(text, quote)
+    horizon = _find_horizon(text)
+
+    ctx_quote = (context or {}).get("quote")
+    ctx_amount = (context or {}).get("amount")
+
+    if _SIMULATE_RE.search(norm) or (amount is not None and quote):
+        intent = "simulate"
+        if quote is None:
+            quote = ctx_quote
+        if amount is None:
+            amount = ctx_amount
+            amount_in_quote = bool((context or {}).get("amount_in_quote", False))
+    elif _PREDICT_RE.search(norm):
+        intent = "predict"
+        if quote is None:
+            quote = ctx_quote
+    elif horizon is not None and ctx_quote and amount is None and quote is None:
+        intent = "change_horizon"
+        quote = ctx_quote
+        amount = ctx_amount
+        amount_in_quote = bool((context or {}).get("amount_in_quote", False))
+    elif _GREETING_RE.search(norm) and len(norm) < 30:
+        intent = "greeting"
+    elif _HELP_RE.search(norm):
+        intent = "help"
+    else:
+        intent = "fallback"
+
+    return ParsedMessage(
+        intent=intent,
+        quote=quote,
+        amount=amount,
+        amount_in_quote=amount_in_quote,
+        horizon_days=horizon,
+        raw=text,
+    )
+
+
+VERDICT_THRESHOLD_PCT = 0.5
+
+
+async def _get_current_rate(repo: RateRepository, base: str, quote: str) -> Optional[float]:
+    end = datetime.utcnow()
+    start = end - timedelta(days=10)
+    rates = await repo.get_rates_history(base.upper(), quote.upper(), start, end, limit=50)
+    if not rates:
+        return None
+    latest = max(rates, key=lambda r: r.rate_timestamp)
+    return float(latest.rate)
+
+
+def _fmt_brl(value: float) -> str:
+    return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _fmt_num(value: float, decimals: int = 4) -> str:
+    s = f"{value:,.{decimals}f}"
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+async def build_simulation(
+    repo: RateRepository,
+    base: str,
+    quote: str,
+    amount: float,
+    horizon_days: int,
+    amount_in_quote: bool = False,
+    confidence_level: float = 0.95,
+) -> Dict[str, Any]:
+    base = base.upper()
+    quote = quote.upper()
+    horizon_days = max(1, min(90, int(horizon_days)))
+
+    current_rate = await _get_current_rate(repo, base, quote)
+    if current_rate is None:
+        raise ValueError(f"Sem cotação atual para {base}/{quote}")
+
+    forecast = await _statistical_forecast(
+        repo, base, quote, horizon_days, "auto", confidence_level
+    )
+
+    if amount_in_quote:
+        units = float(amount)
+        invested_base = units * current_rate
+    else:
+        invested_base = float(amount)
+        units = invested_base / current_rate
+
+    predictions = []
+    for p in forecast["predictions"]:
+        future_value = units * p["predicted_rate"]
+        pnl = future_value - invested_base
+        pnl_pct = (p["predicted_rate"] / current_rate - 1) * 100
+        predictions.append({
+            "day": p["day"],
+            "date": p["date"],
+            "predicted_rate": p["predicted_rate"],
+            "lower_bound": p["lower_bound"],
+            "upper_bound": p["upper_bound"],
+            "future_value": round(future_value, 6),
+            "future_value_lower": round(units * p["lower_bound"], 6),
+            "future_value_upper": round(units * p["upper_bound"], 6),
+            "pnl": round(pnl, 6),
+            "pnl_pct": round(pnl_pct, 6),
+        })
+
+    final = predictions[-1]
+    pnl_pct = final["pnl_pct"]
+    if pnl_pct > VERDICT_THRESHOLD_PCT:
+        verdict = "valoriza"
+    elif pnl_pct < -VERDICT_THRESHOLD_PCT:
+        verdict = "desvaloriza"
+    else:
+        verdict = "estavel"
+
+    return {
+        "base": base,
+        "quote": quote,
+        "amount": round(float(amount), 6),
+        "amount_in_quote": amount_in_quote,
+        "invested_base": round(invested_base, 6),
+        "units": round(units, 8),
+        "current_rate": round(current_rate, 8),
+        "horizon_days": horizon_days,
+        "confidence_level": confidence_level,
+        "model": forecast["model"],
+        "generated_at": forecast["generated_at"],
+        "predictions": predictions,
+        "final": {
+            "day": final["day"],
+            "date": final["date"],
+            "predicted_rate": final["predicted_rate"],
+            "predicted_rate_lower": final["lower_bound"],
+            "predicted_rate_upper": final["upper_bound"],
+            "future_value": final["future_value"],
+            "future_value_lower": final["future_value_lower"],
+            "future_value_upper": final["future_value_upper"],
+            "pnl": final["pnl"],
+            "pnl_pct": final["pnl_pct"],
+            "verdict": verdict,
+        },
+    }
+
+
+def _simulation_reply(sim: Dict[str, Any]) -> str:
+    base, quote = sim["base"], sim["quote"]
+    f = sim["final"]
+    if sim["amount_in_quote"]:
+        compra_txt = (
+            f"compra de {_fmt_num(sim['amount'], 4)} {quote} "
+            f"(equivalente a {_fmt_brl(sim['invested_base'])} aplicados)"
+        )
+    else:
+        compra_txt = (
+            f"compra de {_fmt_brl(sim['invested_base'])} em {quote} "
+            f"(≈ {_fmt_num(sim['units'], 4)} {quote})"
+        )
+
+    verdict_txt = {
+        "valoriza": f"📈 Tendência de VALORIZAÇÃO de {f['pnl_pct']:+.2f}%",
+        "desvaloriza": f"📉 Tendência de DESVALORIZAÇÃO de {f['pnl_pct']:+.2f}%",
+        "estavel": f"➖ Tendência de ESTABILIDADE ({f['pnl_pct']:+.2f}%)",
+    }[f["verdict"]]
+
+    date_br = datetime.fromisoformat(f["date"]).strftime("%d/%m/%Y")
+    pnl_txt = f"{_fmt_brl(f['pnl'])} ({f['pnl_pct']:+.2f}%)"
+
+    return (
+        f"Simulei a {compra_txt} à taxa atual de {base} {_fmt_num(sim['current_rate'])}/{quote}.\n"
+        f"Em {sim['horizon_days']} dia(s) ({date_br}), a previsão é {base} {_fmt_num(f['predicted_rate'])}/{quote}.\n"
+        f"{verdict_txt} — nesse cenário, o investimento valeria {_fmt_brl(f['future_value'])}, "
+        f"com resultado de {pnl_txt}.\n"
+        f"Intervalo de confiança de {int(sim['confidence_level']*100)}%: entre {_fmt_brl(f['future_value_lower'])} "
+        f"e {_fmt_brl(f['future_value_upper'])}. Use os filtros de dias para mudar o horizonte."
+    )
+
+
+def _prediction_reply(base: str, quote: str, forecast: Dict[str, Any]) -> str:
+    preds = forecast["predictions"]
+    first, last = preds[0], preds[-1]
+    pct = (last["predicted_rate"] / first["predicted_rate"] - 1) * 100
+    direcao = "subir" if pct > 0 else "cair" if pct < 0 else "ficar estável"
+    date_br = datetime.fromisoformat(last["date"]).strftime("%d/%m/%Y")
+    return (
+        f"Previsão para {base}/{quote} em {forecast['horizon_days']} dia(s): a cotação tende a {direcao} "
+        f"({pct:+.2f}%), chegando a cerca de {base} {_fmt_num(last['predicted_rate'])} em {date_br}. "
+        f"Se quiser, posso simular uma compra: é só dizer algo como \"comprei R$ 1.000 em dólar e vou vender em 30 dias\"."
+    )
+
+
+_HELP_TEXT = (
+    "Posso conversar com a previsão de câmbio 🙂 Experimente:\n"
+    "• \"Comprei R$ 1.000 em dólar. Vai valorizar em 7 dias?\"\n"
+    "• \"Simule 500 euros e veja se desvaloriza em 30 dias\"\n"
+    "• \"Previsão do euro para os próximos 14 dias\"\n"
+    "• Depois de uma simulação, diga \"e em 30 dias?\" para mudar o horizonte."
+)
+
+
+async def handle_chat(
+    message: str,
+    context: Optional[Dict[str, Any]],
+    repo: RateRepository,
+) -> Dict[str, Any]:
+    settings = get_settings()
+    base = settings.base_currency.upper()
+    parsed = parse_message(message, context)
+
+    suggestions = [
+        "Comprei R$ 1.000 em dólar. Vai valorizar em 7 dias?",
+        "Simule R$ 500 em euro para 30 dias",
+        "Previsão do iene para 14 dias",
+    ]
+
+    try:
+        if parsed.intent in ("simulate", "change_horizon"):
+            if not parsed.quote:
+                return {
+                    "reply": "Em qual moeda você quer simular a compra? Ex.: dólar, euro, libra, iene…",
+                    "intent": parsed.intent,
+                    "suggestions": ["Simular compra em dólar (USD)", "Simular compra em euro (EUR)"],
+                }
+            if not parsed.amount or parsed.amount <= 0:
+                return {
+                    "reply": f"Qual valor você aplicaria em {parsed.quote}? Ex.: \"R$ 2.000 em {parsed.quote.lower()}\".",
+                    "intent": parsed.intent,
+                    "suggestions": [f"Simular R$ 1.000 em {parsed.quote}", f"Simular R$ 5.000 em {parsed.quote}"],
+                }
+            horizon = parsed.horizon_days or 7
+            sim = await build_simulation(
+                repo,
+                base,
+                parsed.quote,
+                parsed.amount,
+                horizon,
+                amount_in_quote=parsed.amount_in_quote,
+            )
+            ctx = {
+                "quote": parsed.quote,
+                "amount": parsed.amount,
+                "amount_in_quote": parsed.amount_in_quote,
+                "base": base,
+            }
+            horizon_opts = [h for h in (1, 3, 7, 14, 30, 60, 90) if h != horizon]
+            suggestions = [f"E em {h} dias?" for h in horizon_opts[:4]] + [
+                f"Simular outra moeda",
+                f"Previsão de {parsed.quote} para 30 dias",
+            ]
+            return {
+                "reply": _simulation_reply(sim),
+                "intent": "simulate",
+                "simulation": sim,
+                "context": ctx,
+                "horizon_options": horizon_opts,
+                "suggestions": suggestions,
+            }
+
+        if parsed.intent == "predict":
+            if not parsed.quote:
+                return {
+                    "reply": "De qual moeda você quer a previsão? Ex.: dólar, euro, libra…",
+                    "intent": parsed.intent,
+                    "suggestions": ["Previsão do dólar para 7 dias", "Previsão do euro para 30 dias"],
+                }
+            horizon = parsed.horizon_days or 7
+            forecast = await _statistical_forecast(repo, base, parsed.quote, horizon, "auto")
+            return {
+                "reply": _prediction_reply(base, parsed.quote, forecast),
+                "intent": "predict",
+                "prediction": forecast,
+                "context": {"quote": parsed.quote, "base": base},
+                "suggestions": [
+                    f"Simular compra de R$ 1.000 em {parsed.quote} em {horizon} dias",
+                    f"E em 30 dias?",
+                ],
+            }
+
+        if parsed.intent == "greeting":
+            return {
+                "reply": "Olá! 👋 Sou o assistente de previsões do CurrencyTracker. "
+                         "Posso simular a compra de um valor em uma moeda e mostrar se ela tende a valorizar "
+                         "ou desvalorizar nos próximos dias. O que você quer simular?",
+                "intent": "greeting",
+                "suggestions": suggestions,
+            }
+
+        if parsed.intent == "help":
+            return {"reply": _HELP_TEXT, "intent": "help", "suggestions": suggestions}
+
+        return {
+            "reply": "Não entendi direito 🤔 Tente algo como \"comprei R$ 1.000 em dólar e vou vender em 7 dias\" "
+                     "ou peça \"ajuda\" para ver exemplos.",
+            "intent": "fallback",
+            "suggestions": suggestions,
+        }
+    except ValueError as e:
+        return {
+            "reply": f"Não consegui simular: {e}. Verifique se há dados para esse par de moedas.",
+            "intent": parsed.intent,
+            "suggestions": suggestions,
+        }
+    except Exception as e:
+        logger.exception("assistant chat error", error=str(e))
+        return {
+            "reply": "Ocorreu um erro ao processar sua mensagem. Tente novamente.",
+            "intent": "error",
+            "suggestions": suggestions,
+        }

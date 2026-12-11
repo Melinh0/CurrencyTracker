@@ -1,8 +1,3 @@
-# ============================================
-# CurrencyTracker - BCB (Banco Central do Brasil) Source
-# ============================================
-# API SGS - Sistema Gerenciador de Séries Temporais
-# Documentação: https://dadosabertos.bcb.gov.br/dataset/taxa-de-cambio
 
 import httpx
 from typing import List, Dict, Any, Optional
@@ -13,27 +8,24 @@ from .base import BaseSource, ExchangeRate, CollectionResult, RateType
 
 
 class BCBSource(BaseSource):
-    """Fonte de dados oficial do Banco Central do Brasil (PTAX)"""
 
-    # Códigos das séries SGS para moedas principais
-    # Fonte: https://www3.bcb.gov.br/sgspub/localizarseries/localizarSeries.do?method=prepararTelaLocalizarSeries
     SGS_CODES = {
-        "USD": 1,      # Dólar americano - taxa de compra
-        "USD_SELL": 21619,  # Dólar americano - taxa de venda
-        "EUR": 21620,  # Euro - taxa de compra
-        "EUR_SELL": 21621,  # Euro - taxa de venda
-        "GBP": 21622,  # Libra esterlina - taxa de compra
-        "GBP_SELL": 21623,  # Libra esterlina - taxa de venda
-        "JPY": 21624,  # Iene japonês - taxa de compra (por 100 JPY)
-        "JPY_SELL": 21625,  # Iene japonês - taxa de venda
-        "CHF": 21626,  # Franco suíço - taxa de compra
-        "CHF_SELL": 21627,  # Franco suíço - taxa de venda
-        "CAD": 21628,  # Dólar canadense - taxa de compra
-        "CAD_SELL": 21629,  # Dólar canadense - taxa de venda
-        "AUD": 21630,  # Dólar australiano - taxa de compra
-        "AUD_SELL": 21631,  # Dólar australiano - taxa de venda
-        "ARS": 21632,  # Peso argentino - taxa de compra
-        "ARS_SELL": 21633,  # Peso argentino - taxa de venda
+        "USD": 1,
+        "USD_SELL": 21619,
+        "EUR": 21620,
+        "EUR_SELL": 21621,
+        "GBP": 21622,
+        "GBP_SELL": 21623,
+        "JPY": 21624,
+        "JPY_SELL": 21625,
+        "CHF": 21626,
+        "CHF_SELL": 21627,
+        "CAD": 21628,
+        "CAD_SELL": 21629,
+        "AUD": 21630,
+        "AUD_SELL": 21631,
+        "ARS": 21632,
+        "ARS_SELL": 21633,
     }
 
     def __init__(self, timeout: float = 30.0):
@@ -46,12 +38,10 @@ class BCBSource(BaseSource):
         self.client = httpx.AsyncClient(timeout=timeout)
 
     async def fetch_rates(self, base: str, quotes: List[str]) -> CollectionResult:
-        """Busca taxas PTAX mais recentes"""
         start_time = datetime.utcnow()
         errors = []
         rates = []
 
-        # BCB só fornece taxas contra BRL
         if base != "BRL":
             errors.append("BCB only provides rates against BRL")
             return CollectionResult(
@@ -64,7 +54,6 @@ class BCBSource(BaseSource):
             )
 
         try:
-            # Busca última data disponível
             end_date = datetime.utcnow().strftime("%d/%m/%Y")
             start_date = (datetime.utcnow() - timedelta(days=5)).strftime("%d/%m/%Y")
 
@@ -75,13 +64,10 @@ class BCBSource(BaseSource):
                 if not buy_code:
                     continue
 
-                # Busca taxa de compra
                 buy_rate = await self._fetch_series(buy_code, start_date, end_date)
                 sell_rate = await self._fetch_series(sell_code, start_date, end_date) if sell_code else None
 
                 if buy_rate:
-                    # PTAX retorna valor de 1 moeda estrangeira em BRL
-                    # Ex: USD = 5.20 significa 1 USD = 5.20 BRL
                     rate = Decimal(str(buy_rate["valor"]))
                     bid = Decimal(str(buy_rate["valor"]))
                     ask = Decimal(str(sell_rate["valor"])) if sell_rate else None
@@ -115,7 +101,6 @@ class BCBSource(BaseSource):
         )
 
     async def _fetch_series(self, code: int, start_date: str, end_date: str) -> Optional[Dict]:
-        """Busca uma série específica do SGS"""
         try:
             url = f"{self.base_url}/{code}/dados"
             params = {
@@ -130,23 +115,20 @@ class BCBSource(BaseSource):
             data = response.json()
 
             if data and len(data) > 0:
-                # Retorna o mais recente (último item)
                 return data[-1]
         except Exception:
             pass
         return None
 
     def parse_response(self, response: Dict[str, Any], base: str, quotes: List[str]) -> List[ExchangeRate]:
-        """Método abstrato - não usado diretamente"""
         return []
 
     async def fetch_historical(
         self,
         quote: str,
-        start_date: str,  # DD/MM/YYYY
-        end_date: str     # DD/MM/YYYY
+        start_date: str,
+        end_date: str
     ) -> List[ExchangeRate]:
-        """Busca série histórica completa para uma moeda"""
         rates = []
 
         buy_code = self.SGS_CODES.get(quote)
@@ -159,7 +141,6 @@ class BCBSource(BaseSource):
             buy_data = await self._fetch_series_range(buy_code, start_date, end_date)
             sell_data = await self._fetch_series_range(sell_code, start_date, end_date) if sell_code else {}
 
-            # Indexa dados de venda por data
             sell_by_date = {item["data"]: item for item in sell_data}
 
             for buy_item in buy_data:
@@ -194,7 +175,6 @@ class BCBSource(BaseSource):
         return rates
 
     async def _fetch_series_range(self, code: int, start_date: str, end_date: str) -> List[Dict]:
-        """Busca série completa em um range de datas"""
         try:
             url = f"{self.base_url}/{code}/dados"
             params = {
@@ -211,9 +191,7 @@ class BCBSource(BaseSource):
             return []
 
     async def get_latest_date(self) -> Optional[datetime]:
-        """Retorna a data mais recente disponível"""
         try:
-            # Usa USD como referência
             data = await self._fetch_series(
                 self.SGS_CODES["USD"],
                 (datetime.utcnow() - timedelta(days=10)).strftime("%d/%m/%Y"),

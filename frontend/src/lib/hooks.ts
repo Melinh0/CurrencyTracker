@@ -1,8 +1,5 @@
 import { useEffect, useState } from 'react'
 
-/**
- * Observa a classe 'dark' no <html> e retorna se o tema escuro está ativo
- */
 export function useIsDark(): boolean {
   const [isDark, setIsDark] = useState(
     () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
@@ -30,7 +27,6 @@ export interface ChartTheme {
   refLine: string
 }
 
-/** Cores dos gráficos adaptadas ao tema atual */
 export function chartTheme(isDark: boolean): ChartTheme {
   return {
     grid: isDark ? '#374151' : '#e5e7eb',

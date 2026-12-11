@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - ML Training Scheduler
-# ============================================
 
 import asyncio
 import signal
@@ -16,7 +13,6 @@ logger = structlog.get_logger()
 
 
 class MLTrainingScheduler:
-    """Agendador de re-treino periódico de modelos"""
 
     def __init__(
         self,
@@ -40,17 +36,14 @@ class MLTrainingScheduler:
         self._training_stats: Dict[str, Dict] = {}
 
     async def initialize(self):
-        """Inicializa conexões"""
         await self.repository.initialize()
 
-        # Carrega último treino de cada moeda
         for currency in self.currencies:
             model = await self.repository.get_active_model(currency, self.base_currency)
             if model and model.trained_at:
                 self._last_training[currency] = model.trained_at
 
     async def start(self):
-        """Inicia scheduler"""
         if self._running:
             return
 
@@ -59,16 +52,13 @@ class MLTrainingScheduler:
                    currencies=self.currencies,
                    interval_hours=self.retrain_interval_hours)
 
-        # Task principal de verificação
         check_task = asyncio.create_task(self._check_and_train_loop())
         self._tasks.append(check_task)
 
-        # Task de estatísticas
         stats_task = asyncio.create_task(self._stats_loop())
         self._tasks.append(stats_task)
 
     async def stop(self):
-        """Para scheduler"""
         if not self._running:
             return
 
@@ -84,31 +74,27 @@ class MLTrainingScheduler:
         await self.repository.close()
 
     async def _check_and_train_loop(self):
-        """Loop principal de verificação e treino"""
         while self._running:
             try:
                 for currency in self.currencies:
                     await self._check_and_train_currency(currency)
 
-                await asyncio.sleep(3600)  # Verifica a cada hora
+                await asyncio.sleep(3600)
 
             except asyncio.CancelledError:
                 break
             except Exception as e:
                 logger.error("Training loop error", error=str(e))
-                await asyncio.sleep(300)  # Espera 5 min em caso de erro
+                await asyncio.sleep(300)
 
     async def _check_and_train_currency(self, currency: str):
-        """Verifica se precisa treinar e treina se necessário"""
         last_train = self._last_training.get(currency)
 
-        # Verifica se passou tempo suficiente
         if last_train:
             elapsed = datetime.utcnow() - last_train
             if elapsed < timedelta(hours=self.retrain_interval_hours):
                 return
 
-        # Verifica se tem dados suficientes
         end_date = datetime.utcnow()
         start_date = end_date - timedelta(days=365)
 
@@ -137,7 +123,6 @@ class MLTrainingScheduler:
             )
 
             pipeline = TrainingPipeline(config)
-            # Repository já inicializado
             pipeline.repository = self.repository
 
             result = await pipeline.run()
@@ -154,10 +139,9 @@ class MLTrainingScheduler:
             logger.error("Training failed", currency=currency, error=str(e))
 
     async def _stats_loop(self):
-        """Log de estatísticas"""
         while self._running:
             try:
-                await asyncio.sleep(3600)  # 1 hora
+                await asyncio.sleep(3600)
 
                 for currency in self.currencies:
                     last = self._last_training.get(currency)
@@ -188,7 +172,6 @@ class MLTrainingScheduler:
         }
 
     async def force_train(self, currency: str) -> Dict:
-        """Força treino imediato de uma moeda"""
         logger.info("Force training requested", currency=currency)
 
         config = TrainingConfig(
@@ -213,7 +196,6 @@ class MLTrainingScheduler:
 
 
 async def main():
-    """Entry point standalone"""
     settings = get_settings()
 
     currencies = settings.tracked_currency_list

@@ -41,7 +41,6 @@ export function RateChart({
 
   if (!data.length) return null
 
-  // Ordena do mais antigo (esquerda) para o mais recente (direita)
   const sorted = [...data].sort(
     (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
   )
@@ -58,8 +57,6 @@ export function RateChart({
     }
   })
 
-  // Bandas de Bollinger (20 períodos, 2 desvios). Pontos iniciais ficam como
-  // undefined para a linha não "cair" até zero.
   let bollingerData: Array<{ upper: number; lower: number; middle: number } | undefined> = []
   if (showBollinger && chartData.length >= 20) {
     const period = 20

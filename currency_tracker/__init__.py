@@ -1,15 +1,10 @@
-# ============================================
-# CurrencyTracker - Main Package
-# ============================================
 
 __version__ = "0.1.0"
 __author__ = "CurrencyTracker Team"
 __description__ = "Real-time exchange rate monitoring and prediction system"
 
-# Core imports (sempre disponíveis)
 from .config import settings, get_settings, get_currency_config
 
-# Imports pesados/opcionais - falham graciosamente se módulos ausentes
 try:
     from .collector import CollectorScheduler, source_factory
 except ImportError:

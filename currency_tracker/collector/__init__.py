@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - Collector Package
-# ============================================
 
 from .scheduler import CollectorScheduler, CollectionJob, main
 from .factory import source_factory, SourceFactory

@@ -1,8 +1,3 @@
-# ============================================
-# CurrencyTracker - Seed de dados demo (SQLite)
-# ============================================
-# Popula o banco local com moedas, uma fonte e ~365 dias de histórico
-# sintético (random walk) para todos os pares BRL/<moeda>.
 
 import asyncio
 import math
@@ -18,14 +13,12 @@ from currency_tracker.storage.models import (
     ExchangeRate, Alert, ModelRegistry, RateTypeEnum,
 )
 
-# Taxas aproximadas de referência (BRL por 1 unidade da moeda)
 BASE_RATES = {
     "USD": 5.40, "EUR": 5.85, "GBP": 6.80, "JPY": 0.036, "RUB": 0.060,
     "ARS": 0.0062, "CLP": 0.0058, "COP": 0.0013, "MXN": 0.31, "CNY": 0.75,
     "INR": 0.065, "ZAR": 0.29, "AUD": 3.55, "CAD": 3.90, "CHF": 6.10, "TRY": 0.155,
 }
 
-# Volatilidade diária (desvio padrão do retorno)
 VOLATILITY = {
     "USD": 0.006, "EUR": 0.006, "GBP": 0.007, "JPY": 0.007, "RUB": 0.012,
     "ARS": 0.015, "CLP": 0.009, "COP": 0.009, "MXN": 0.008, "CNY": 0.005,
@@ -43,7 +36,6 @@ async def main():
     repo = RateRepository()
     await repo.initialize()
 
-    # Limpa dados anteriores para seed idempotente
     async with repo.session() as session:
         await session.execute(delete(ExchangeRate))
         await session.execute(delete(Alert))
@@ -52,14 +44,12 @@ async def main():
 
     cc = get_currency_config()
 
-    # Moeda base
     brl = await repo.upsert_currency(
         "BRL", "Real Brasileiro", symbol="R$", symbol_native="R$",
         is_base=True, category="base", priority="high", decimal_places=2,
     )
     print(f"Base: BRL (id={brl.id})")
 
-    # Moedas rastreadas a partir do currencies.yaml
     quote_ids = {}
     for c in cc.currencies:
         code = c["code"].upper()
@@ -72,14 +62,11 @@ async def main():
         quote_ids[code] = cur.id
     print(f"Moedas: {sorted(quote_ids)}")
 
-    # Fonte demo
     source = await repo.upsert_source(
         "awesomeapi", "AwesomeAPI (demo)",
         base_url="https://economia.awesomeapi.com.br", priority=1,
     )
 
-    # Histórico sintético: random walk diário voltando para a média.
-    # Termina ontem ao meio-dia para nenhum ponto ficar no futuro.
     now = datetime.utcnow()
     end = (now - timedelta(days=1)).replace(hour=12, minute=0, second=0, microsecond=0)
     if end > now:
@@ -95,12 +82,11 @@ async def main():
             price = ref * random.uniform(0.94, 1.02)
             ts = start
             while ts <= end:
-                # random walk com leve reversão à média + sazonalidade semanal
                 shock = random.gauss(0.0, vol)
                 reversion = -0.02 * (math.log(price / ref))
                 season = 0.0012 * math.sin(2 * math.pi * ts.weekday() / 7)
                 price = price * math.exp(shock + reversion + season)
-                price = max(price, ref * 0.5)  # piso de segurança
+                price = max(price, ref * 0.5)
 
                 spread_pct = random.uniform(0.18, 0.75)
                 half = spread_pct / 200.0
@@ -123,7 +109,6 @@ async def main():
                 ts += timedelta(days=1)
     print(f"Inseridas {total} taxas históricas ({DAYS + 1} dias x {len(BASE_RATES)} pares)")
 
-    # Alertas de exemplo
     async with repo.session() as session:
         usd = await repo.get_currency("USD")
         eur = await repo.get_currency("EUR")
@@ -142,7 +127,6 @@ async def main():
             ))
     print("Alertas demo criados: 2")
 
-    # Modelo de exemplo (será substituído pelos treinados via API)
     async with repo.session() as session:
         usd = await repo.get_currency("USD")
         if usd:

@@ -34,7 +34,6 @@ export function Overview() {
   const quote = searchParams.get('quote') || settings.defaultQuote || 'USD'
   const range = searchParams.get('range') || settings.defaultRange || '30'
 
-  // Metadados das moedas (nome, símbolo, países) vindos do YAML via API
   useEffect(() => {
     api.getCurrencyConfig()
       .then(cfg => {
@@ -61,7 +60,7 @@ export function Overview() {
         api.getRateStatistics(BASE, quote, Number(range)),
       ])
       setRates(ratesData)
-      // Ordena do mais antigo para o mais recente (esquerda -> direita no gráfico)
+
       setHistory([...historyData].sort(
         (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
       ))
@@ -79,7 +78,6 @@ export function Overview() {
     fetchData()
   }, [fetchData])
 
-  // Atualização automática conforme configuração
   useEffect(() => {
     if (!settings.autoRefreshSeconds) return
     const id = setInterval(() => {
@@ -91,7 +89,7 @@ export function Overview() {
   const handleRefresh = async () => {
     setRefreshing(true)
     try {
-      // Gera um novo ponto de cotação para TODOS os pares (modo demo) e recarrega
+
       await api.collect(BASE)
       await fetchData()
     } catch (e) {
@@ -192,7 +190,7 @@ export function Overview() {
                 {activeInfo && <span className="ml-2 text-sm font-normal text-gray-500 dark:text-gray-400">{activeInfo.name}</span>}
               </span>
               <span className="flex items-center gap-3">
-                {/* Filtro de período direto no gráfico */}
+                {}
                 <span className="flex rounded-lg border border-gray-200 p-0.5 dark:border-gray-700">
                   {TIME_RANGES.map(tr => (
                     <button

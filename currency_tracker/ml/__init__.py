@@ -1,6 +1,5 @@
 from .features.engineering import FeatureEngineer, FeatureConfig, FeatureType, create_lagged_dataset, add_external_features
 
-# Models registry pode não existir em todas as instalações
 try:
     from .models.registry import ModelFactory, ModelConfig, BaseModel, SklearnModel, XGBoostModel, LightGBMModel, ARIMAModel, ProphetModel, PyTorchLSTMWrapper, TensorFlowLSTMWrapper, EnsembleModel
 except ImportError:

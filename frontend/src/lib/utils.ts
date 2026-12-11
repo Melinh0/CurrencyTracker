@@ -1,15 +1,9 @@
 import { type ClassValue, clsx } from 'clsx'
 
-/**
- * Combine class names using clsx
- */
 export function cn(...inputs: ClassValue[]): string {
   return clsx(inputs)
 }
 
-/**
- * Format currency based on locale and currency code
- */
 export function formatCurrency(
   value: number,
   currency: string,
@@ -23,9 +17,6 @@ export function formatCurrency(
   }).format(value)
 }
 
-/**
- * Format number with locale-specific formatting
- */
 export function formatNumber(value: number, decimals: number = 2): string {
   return new Intl.NumberFormat('pt-BR', {
     minimumFractionDigits: decimals,
@@ -33,17 +24,11 @@ export function formatNumber(value: number, decimals: number = 2): string {
   }).format(value)
 }
 
-/**
- * Format percentage with sign
- */
 export function formatPercent(value: number, decimals: number = 2): string {
   const sign = value >= 0 ? '+' : ''
   return `${sign}${formatNumber(value, decimals)}%`
 }
 
-/**
- * Format date string to localized format
- */
 export function formatDate(
   date: string | Date,
   pattern?: string
@@ -51,7 +36,7 @@ export function formatDate(
   const dateObj = date instanceof Date ? date : new Date(date)
 
   if (pattern) {
-    // Simple pattern matching for common formats
+
     const day = String(dateObj.getDate()).padStart(2, '0')
     const month = String(dateObj.getMonth() + 1).padStart(2, '0')
     const year = dateObj.getFullYear().toString()
@@ -71,11 +56,8 @@ export function formatDate(
   }).format(dateObj)
 }
 
-/**
- * Format relative time (e.g., "2 hours ago", "3 days ago")
- */
 export function formatRelativeTime(timestamp: string | number | Date): string {
-  const date = timestamp instanceof Date 
+  const date = timestamp instanceof Date
     ? timestamp
     : new Date(timestamp)
   const now = new Date()
@@ -97,9 +79,6 @@ export function formatRelativeTime(timestamp: string | number | Date): string {
   return 'agora mesmo'
 }
 
-/**
- * Format date with specific locale
- */
 export function formatDateWithLocale(
   date: string | Date,
   locale: string = 'pt-BR',
@@ -118,22 +97,16 @@ export function formatDateWithLocale(
   }).format(dateObj)
 }
 
-/**
- * Get color for change (green for positive, red for negative)
- */
 export function getChangeColor(value: number): string {
   if (value > 0) {
-    return '#22c55e' // green-500
+    return '#22c55e'
   }
   if (value < 0) {
-    return '#ef4444' // red-500
+    return '#ef4444'
   }
-  return '#9ca3af' // gray-400
+  return '#9ca3af'
 }
 
-/**
- * Get icon name for change direction
- */
 export function getChangeIcon(value: number): string {
   if (value > 0) {
     return 'ArrowUpRight'
@@ -144,9 +117,6 @@ export function getChangeIcon(value: number): string {
   return 'Activity'
 }
 
-/**
- * Debounce function
- */
 export function debounce<T extends (...args: any[]) => any>(
   func: T,
   wait: number
@@ -158,9 +128,6 @@ export function debounce<T extends (...args: any[]) => any>(
   }
 }
 
-/**
- * Throttle function
- */
 export function throttle<T extends (...args: any[]) => any>(
   func: T,
   limit: number
@@ -176,30 +143,18 @@ export function throttle<T extends (...args: any[]) => any>(
   }
 }
 
-/**
- * Generate unique ID
- */
 export function generateId(prefix: string = 'id'): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
 }
 
-/**
- * Sleep function for async delays
- */
 export function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-/**
- * Clamp a value between min and max
- */
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max)
 }
 
-/**
- * Round a number to specified decimal places
- */
 export function roundTo(value: number, decimals: number = 2): number {
   const factor = Math.pow(10, decimals)
   return Math.round(value * factor) / factor

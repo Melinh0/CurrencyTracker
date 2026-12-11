@@ -133,6 +133,43 @@ Acesse `http://localhost:8501` (Streamlit) ou `http://localhost:3000` (React) pa
 - Backtesting de modelos
 - Configuração de alertas
 
+## Assistente de Previsão (Chat + Simulação)
+
+Na página **Assistente** (`/assistant`) o usuário conversa em linguagem natural (PT-BR) com a
+funcionalidade de previsão. Exemplos:
+
+- "Comprei R$ 1.000 em dólar. Vai valorizar em 7 dias?"
+- "Simule 500 euros e veja se desvaloriza em 30 dias"
+- "Qual a previsão do iene para 14 dias?"
+- Depois de uma simulação: "E em 30 dias?" (muda só o horizonte)
+
+Cada simulação mostra o **veredito** (valoriza / desvaloriza / estável), valor aplicado, valor futuro
+previsto, resultado (R$ e %), intervalo de confiança, gráfico do valor projetado dia a dia e
+**filtros de dias** (1, 3, 7, 14, 30, 60, 90) para refazer a simulação em outro horizonte.
+
+Endpoints:
+
+```
+POST /api/v1/assistant/chat       # chat em linguagem natural { message, context? }
+POST /api/v1/assistant/simulate   # simulação estruturada { base_currency, quote_currency, amount, amount_in_quote, horizon_days, confidence_level }
+```
+
+## Rodando localmente (sem Docker)
+
+```bash
+cp .env.example .env
+# edite .env e aponte o banco para SQLite local:
+#   DATABASE_URL=sqlite+aiosqlite:///<caminho>/currency_tracker.db
+pip install -r requirements.txt aiosqlite mlflow-skinny
+PYTHONPATH=. python scripts/seed_local.py            # semeia dados demo (120 dias)
+PYTHONPATH=. python -m uvicorn currency_tracker.api.main:app --host 0.0.0.0 --port 8000
+cd frontend && npm install && npm run dev            # http://localhost:4000
+```
+
+- API: `http://localhost:8000` (docs em `/api/v1/docs`)
+- Frontend: `http://localhost:4000` (página Assistente em `/assistant`)
+- Redis/InfluxDB são opcionais: a API sobe sem eles (modo degradado).
+
 ## Variáveis de Ambiente
 
 ```env

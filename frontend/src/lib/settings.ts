@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react'
 
-/**
- * Configurações da aplicação persistidas em localStorage
- */
 export interface AppSettings {
   darkMode: boolean
   defaultQuote: string
   defaultRange: string
-  /** intervalo de atualização automática em segundos (0 = desligado) */
+
   autoRefreshSeconds: number
   showBollinger: boolean
 }
@@ -39,12 +36,10 @@ export function saveSettings(patch: Partial<AppSettings>): AppSettings {
   return next
 }
 
-/** Aplica o tema escuro no <html> */
 export function applyDarkMode(dark: boolean) {
   document.documentElement.classList.toggle('dark', dark)
 }
 
-/** Inicializa o tema a partir das configurações salvas ou da preferência do sistema */
 export function initTheme() {
   const saved = localStorage.getItem(KEY)
   let dark = false

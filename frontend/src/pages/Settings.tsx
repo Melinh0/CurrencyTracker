@@ -71,7 +71,6 @@ export function Settings() {
   const [savedFlash, setSavedFlash] = useState(false)
   const navigate = useNavigate()
 
-  // Carrega a lista de moedas disponíveis para a configuração padrão
   useState(() => {
     api.getLatestRates('BRL')
       .then(rates => setQuotes(rates.map(r => r.quote)))

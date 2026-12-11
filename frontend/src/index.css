@@ -138,14 +138,12 @@
   }
 }
 
-/* PWA specific styles */
 @media (display-mode: standalone) {
   body {
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
 
-/* Safe area insets for mobile */
 .safe-top {
   padding-top: env(safe-area-inset-top);
 }

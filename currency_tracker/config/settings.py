@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - Configurações Centrais
-# ============================================
 
 from functools import lru_cache
 from pathlib import Path
@@ -11,7 +8,6 @@ import yaml
 
 
 class DatabaseSettings(BaseSettings):
-    """Configurações de banco de dados"""
     url: str = Field(default="postgresql://currency_user:currency_pass@localhost:5432/currency_tracker", alias="DATABASE_URL")
     pool_size: int = Field(default=10, alias="DB_POOL_SIZE")
     max_overflow: int = Field(default=20, alias="DB_MAX_OVERFLOW")
@@ -21,7 +17,6 @@ class DatabaseSettings(BaseSettings):
 
 
 class InfluxDBSettings(BaseSettings):
-    """Configurações do InfluxDB"""
     url: str = Field(default="http://localhost:8086", alias="INFLUXDB_URL")
     token: str = Field(default="", alias="INFLUXDB_TOKEN")
     org: str = Field(default="currency-tracker", alias="INFLUXDB_ORG")
@@ -32,7 +27,6 @@ class InfluxDBSettings(BaseSettings):
 
 
 class RedisSettings(BaseSettings):
-    """Configurações do Redis"""
     url: str = Field(default="redis://localhost:6379/0", alias="REDIS_URL")
     ttl_seconds: int = Field(default=60, alias="REDIS_TTL_SECONDS")
 
@@ -40,7 +34,6 @@ class RedisSettings(BaseSettings):
 
 
 class APIKeysSettings(BaseSettings):
-    """Chaves de API externas"""
     awesome_api_key: str = Field(default="", alias="AWESOME_API_KEY")
     exchange_rate_api_key: str = Field(default="", alias="EXCHANGE_RATE_API_KEY")
     alpha_vantage_api_key: str = Field(default="", alias="ALPHA_VANTAGE_API_KEY")
@@ -50,7 +43,6 @@ class APIKeysSettings(BaseSettings):
 
 
 class MLSettings(BaseSettings):
-    """Configurações de Machine Learning"""
     mlflow_tracking_uri: str = Field(default="http://localhost:5000", alias="MLFLOW_TRACKING_URI")
     mlflow_experiment_name: str = Field(default="currency-prediction", alias="MLFLOW_EXPERIMENT_NAME")
     model_registry_path: str = Field(default="./models/registry", alias="MODEL_REGISTRY_PATH")
@@ -62,7 +54,6 @@ class MLSettings(BaseSettings):
 
 
 class AlertSettings(BaseSettings):
-    """Configurações de Alertas"""
     telegram_bot_token: str = Field(default="", alias="TELEGRAM_BOT_TOKEN")
     telegram_chat_id: str = Field(default="", alias="TELEGRAM_CHAT_ID")
     telegram_enabled: bool = Field(default=False, alias="TELEGRAM_ENABLED")
@@ -84,7 +75,6 @@ class AlertSettings(BaseSettings):
 
 
 class SchedulerSettings(BaseSettings):
-    """Configurações do Scheduler"""
     celery_broker_url: str = Field(default="redis://localhost:6379/1", alias="CELERY_BROKER_URL")
     celery_result_backend: str = Field(default="redis://localhost:6379/2", alias="CELERY_RESULT_BACKEND")
     celery_timezone: str = Field(default="America/Sao_Paulo", alias="CELERY_TIMEZONE")
@@ -95,7 +85,6 @@ class SchedulerSettings(BaseSettings):
 
 
 class FeatureFlags(BaseSettings):
-    """Feature Flags"""
     enable_ml_predictions: bool = Field(default=True, alias="ENABLE_ML_PREDICTIONS")
     enable_alerts: bool = Field(default=True, alias="ENABLE_ALERTS")
     enable_dashboard: bool = Field(default=True, alias="ENABLE_DASHBOARD")
@@ -105,7 +94,6 @@ class FeatureFlags(BaseSettings):
 
 
 class AppSettings(BaseSettings):
-    """Configurações principais da aplicação"""
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -113,18 +101,15 @@ class AppSettings(BaseSettings):
         extra="ignore"
     )
 
-    # App
     app_name: str = Field(default="CurrencyTracker", alias="APP_NAME")
     debug: bool = Field(default=False, alias="DEBUG")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
     secret_key: str = Field(default="", alias="SECRET_KEY")
     api_v1_prefix: str = Field(default="/api/v1", alias="API_V1_PREFIX")
 
-    # Moedas
     base_currency: str = Field(default="BRL", alias="BASE_CURRENCY")
     tracked_currencies: str = Field(default="USD,EUR,GBP,JPY,RUB,ARS,CLP,COP,MXN,CNY,INR,ZAR,AUD,CAD,CHF", alias="TRACKED_CURRENCIES")
 
-    # Sub-settings
     database: DatabaseSettings = DatabaseSettings()
     influxdb: InfluxDBSettings = InfluxDBSettings()
     redis: RedisSettings = RedisSettings()
@@ -143,12 +128,10 @@ class AppSettings(BaseSettings):
 
     @property
     def tracked_currency_list(self) -> List[str]:
-        """Lista de moedas monitoradas (excluindo a base)"""
         return [c for c in self.tracked_currencies.split(",") if c and c != self.base_currency]
 
 
 class CurrencyConfig:
-    """Configuração detalhada de moedas a partir do YAML"""
 
     def __init__(self, config_path: Optional[Path] = None):
         if config_path is not None:
@@ -207,11 +190,9 @@ class CurrencyConfig:
 
 @lru_cache()
 def get_settings() -> AppSettings:
-    """Retorna instância singleton das configurações"""
     return AppSettings()
 
 
 @lru_cache()
 def get_currency_config() -> CurrencyConfig:
-    """Retorna instância singleton da configuração de moedas"""
     return CurrencyConfig()

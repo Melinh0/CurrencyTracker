@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - Models API Routes (raiz /api/v1/models)
-# ============================================
 
 import json
 from datetime import datetime, timedelta
@@ -14,12 +11,10 @@ from currency_tracker.storage.repository import RateRepository
 from currency_tracker.storage.models import ModelRegistry
 from currency_tracker.api.dependencies import get_rate_repo
 
-# Sem prefixo aqui: main.py aplica o prefixo /api/v1
 router = APIRouter(tags=["Models"])
 
 
 class TrainRequestFrontend(PydanticBaseModel):
-    """Body enviado pelo frontend em POST /models/train"""
     base_currency: str = "BRL"
     quote_currency: str
     model_types: Optional[List[str]] = None
@@ -28,16 +23,13 @@ class TrainRequestFrontend(PydanticBaseModel):
 
 
 def _serialize_model(m: ModelRegistry) -> Dict[str, Any]:
-    """Serializa ModelRegistry para o formato esperado pelo frontend"""
     def _f(v):
         return float(v) if v is not None else None
 
     val_rmse = _f(m.val_rmse)
     val_mae = _f(m.val_mae)
-    # "accuracy" aproximada: 1 - erro relativo médio (val_mae / média do target)
     accuracy = None
     if val_mae is not None and val_rmse is not None:
-        # usa rmse relativo como proxy quando não temos a média aqui
         accuracy = round(max(0.0, 1.0 - (val_rmse / (abs(val_mae) + abs(val_rmse) + 1e-9))), 4)
     return {
         "id": m.id,
@@ -69,7 +61,6 @@ async def list_models(
     quote: Optional[str] = Query(default=None, description="Filtrar por moeda alvo"),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Lista todos os modelos registrados"""
     models = await repo.get_all_models(quote)
     return [_serialize_model(m) for m in models]
 
@@ -79,10 +70,6 @@ async def train_models(
     request: TrainRequestFrontend,
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """
-    Treina modelos leves (tendência linear) sobre o histórico do par
-    e registra no ModelRegistry com métricas de validação.
-    """
     base = request.base_currency.upper()
     quote = request.quote_currency.upper()
 
@@ -108,7 +95,6 @@ async def train_models(
     y = np.array([float(r.rate) for r in rates], dtype=float)
     x = np.arange(len(y), dtype=float)
 
-    # Split temporal 80/20
     split = int(len(y) * 0.8)
     x_train, y_train = x[:split], y[:split]
     x_val, y_val = x[split:], y[split:]

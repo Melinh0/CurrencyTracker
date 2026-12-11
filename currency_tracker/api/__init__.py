@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - API Package
-# ============================================
 
 from .main import create_app, app
 from .schemas import (

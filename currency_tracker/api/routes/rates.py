@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - Rates API Routes
-# ============================================
 
 from datetime import datetime
 from typing import List, Optional
@@ -26,7 +23,6 @@ async def get_latest_rates(
     sources: Optional[List[str]] = Query(default=None, description="Filter by sources"),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Busca taxas mais recentes para todos os pares de uma moeda base"""
     rates = await repo.get_latest_rates_all_pairs(base, sources)
 
     result = []
@@ -65,7 +61,6 @@ async def get_latest_rate(
     source: Optional[str] = Query(default=None),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Busca taxa mais recente para um par específico"""
     rate = await repo.get_latest_rate(base, quote, source)
 
     if not rate:
@@ -104,7 +99,6 @@ async def get_rates_history(
     query: RateHistoryQuery,
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Busca histórico de taxas"""
     rates = await repo.get_rates_history(
         base=query.base,
         quote=query.quote,
@@ -144,14 +138,13 @@ async def get_rates_history(
     summary="Get rate statistics",
     description="Returns statistical summary for a currency pair over a period"
 )
-@cache(expire=300)  # Cache 5 min
+@cache(expire=300)
 async def get_rate_statistics(
     quote: str,
     base: str = Query(default="BRL", pattern="^[A-Z]{3}$"),
     days: int = Query(default=30, ge=1, le=365),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Busca estatísticas de um par"""
     stats = await repo.get_statistics(base, quote, days)
 
     if not stats or stats.get("count", 0) == 0:
@@ -175,7 +168,6 @@ async def get_rate_statistics_influx(
     days: int = Query(default=30, ge=1, le=365),
     influxdb: InfluxDBClient = Depends(get_influxdb)
 ):
-    """Busca estatísticas via InfluxDB (mais rápido para grandes volumes)"""
     start = datetime.utcnow() - timedelta(days=days)
     stats = await influxdb.query_statistics(base, quote, start)
 
@@ -188,13 +180,9 @@ async def get_rate_statistics_influx(
     return RateStatistics(**stats)
 
 
-# Import timedelta for statistics endpoint
 from datetime import timedelta
 
 
-# ============================================
-# Rotas compatíveis com o frontend (path params)
-# ============================================
 
 @router.get(
     "/{base}/latest",
@@ -205,7 +193,6 @@ async def get_latest_rates_by_base(
     base: str,
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Taxas mais recentes para todos os pares de uma moeda base (formato path param)"""
     rates = await repo.get_latest_rates_all_pairs(base.upper(), None)
     result = []
     for r in rates:
@@ -242,7 +229,6 @@ async def get_history_by_path(
     limit: int = Query(default=2000, ge=1, le=10000),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Histórico de taxas por path params (compatível com o frontend)"""
     if start_date and end_date:
         start = datetime.fromisoformat(start_date.replace("Z", "+00:00")).replace(tzinfo=None)
         end = datetime.fromisoformat(end_date.replace("Z", "+00:00")).replace(tzinfo=None)
@@ -282,7 +268,6 @@ async def get_statistics_by_path(
     days: int = Query(default=30, ge=1, le=365),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Estatísticas de um par por path params (compatível com o frontend)"""
     stats = await repo.get_statistics(base.upper(), quote.upper(), days)
     if not stats or stats.get("count", 0) == 0:
         raise HTTPException(
@@ -301,7 +286,6 @@ async def collect_rates(
     base: str = Query(default="BRL", pattern="^[A-Z]{3}$"),
     repo: RateRepository = Depends(get_rate_repo),
 ):
-    """Dispara coleta de taxas (modo demo: gera novo ponto para todos os pares)"""
     if payload and payload.get("base"):
         base = str(payload["base"])[:3].upper()
     base = base.upper()

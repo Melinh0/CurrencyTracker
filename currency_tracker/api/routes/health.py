@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - Health Check Routes
-# ============================================
 
 from fastapi import APIRouter, Depends
 from datetime import datetime
@@ -25,12 +22,10 @@ async def health_check(
     repo: RateRepository = Depends(get_rate_repo),
     influxdb: InfluxDBClient = Depends(get_influxdb)
 ):
-    """Verifica saúde de todos os serviços"""
     settings = get_settings()
 
     services = {}
 
-    # Database (PostgreSQL/SQLite)
     try:
         async with repo.session() as session:
             await session.execute(text("SELECT 1"))
@@ -38,19 +33,15 @@ async def health_check(
     except Exception:
         services["database"] = False
 
-    # InfluxDB (opcional)
     try:
         services["influxdb"] = bool(await influxdb.health_check())
     except Exception:
         services["influxdb"] = False
 
-    # Redis (opcional)
     services["redis"] = False
 
-    # MLflow (opcional)
     services["mlflow"] = False
 
-    # Overall status
     all_healthy = all(services.values())
     status = "healthy" if all_healthy else "degraded"
 
@@ -68,7 +59,6 @@ async def health_check(
     description="Kubernetes liveness probe endpoint"
 )
 async def liveness():
-    """Liveness probe - sempre retorna 200 se a app está rodando"""
     return {"status": "alive"}
 
 
@@ -81,10 +71,8 @@ async def readiness(
     repo: RateRepository = Depends(get_rate_repo),
     influxdb: InfluxDBClient = Depends(get_influxdb)
 ):
-    """Readiness probe - verifica se app pode servir tráfego"""
     services = {}
 
-    # Database
     try:
         async with repo.session() as session:
             await session.execute(text("SELECT 1"))
@@ -92,7 +80,6 @@ async def readiness(
     except Exception:
         services["database"] = False
 
-    # InfluxDB (opcional - não bloqueia readiness)
     try:
         services["influxdb"] = bool(await influxdb.health_check())
     except Exception:

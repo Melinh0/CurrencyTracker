@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - Alerts API Routes
-# ============================================
 
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -15,7 +12,6 @@ router = APIRouter(prefix="/alerts", tags=["Alerts"])
 
 
 def _serialize_alert(a: Alert) -> Dict[str, Any]:
-    """Serializa Alert para o formato esperado pelo frontend"""
     return {
         "id": a.id,
         "uuid": str(a.uuid),
@@ -57,7 +53,6 @@ async def create_alert(
     alert: AlertBase,
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Cria novo alerta"""
     base_cur = await repo.get_currency(alert.base_currency)
     quote_cur = await repo.get_currency(alert.quote_currency)
 
@@ -86,7 +81,6 @@ async def create_alert(
     )
 
     saved = await repo.save_alert(db_alert)
-    # Recarrega com relacionamentos para serializar
     saved = await repo.get_alert(saved.id)
     return _serialize_alert(saved)
 
@@ -104,7 +98,6 @@ async def list_alerts(
     active_only: Optional[bool] = Query(default=None),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Lista alertas"""
     alerts = await repo.get_all_alerts(active_only)
     return [_serialize_alert(a) for a in alerts]
 
@@ -118,7 +111,6 @@ async def get_alert(
     alert_id: int,
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Busca detalhes de um alerta"""
     alert = await repo.get_alert(alert_id)
     if not alert:
         raise HTTPException(
@@ -138,8 +130,6 @@ async def update_alert(
     updates: Dict[str, Any],
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Atualiza alerta"""
-    # Mapeia campos do frontend para o modelo
     field_map = {
         "name", "description", "condition_type", "threshold_value",
         "check_interval_seconds", "cooldown_seconds", "priority", "is_active",
@@ -179,7 +169,6 @@ async def delete_alert(
     alert_id: int,
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Remove alerta"""
     deleted = await repo.delete_alert(alert_id)
     if not deleted:
         raise HTTPException(
@@ -198,7 +187,6 @@ async def toggle_alert(
     alert_id: int,
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Alterna estado do alerta"""
     alert = await repo.toggle_alert(alert_id)
     if not alert:
         raise HTTPException(
@@ -219,7 +207,6 @@ async def get_alert_history(
     limit: int = Query(default=50, le=1000),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Histórico de disparos do alerta"""
     raise HTTPException(
         status_code=status.HTTP_501_NOT_IMPLEMENTED,
         detail="Not implemented yet"

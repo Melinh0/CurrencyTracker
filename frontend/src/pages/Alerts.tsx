@@ -215,7 +215,6 @@ export function Alerts() {
         </Button>
       </div>
 
-      
       <Card>
         <CardHeader>
           <CardTitle>Alertas Ativos ({alerts.filter(a => a.is_active).length})</CardTitle>
@@ -309,7 +308,6 @@ export function Alerts() {
         </CardContent>
       </Card>
 
-      
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
           <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl bg-white shadow-xl dark:bg-gray-800">

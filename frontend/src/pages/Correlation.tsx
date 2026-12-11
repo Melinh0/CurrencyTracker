@@ -188,7 +188,6 @@ export function Correlation() {
         </div>
       )}
 
-      
       <Card>
         <CardHeader>
           <CardTitle>Matriz de Correlação</CardTitle>
@@ -214,7 +213,6 @@ export function Correlation() {
         </CardContent>
       </Card>
 
-      
       {usdCorrelation.length > 0 && (
         <Card>
           <CardHeader>
@@ -235,7 +233,6 @@ export function Correlation() {
         </Card>
       )}
 
-      
       {correlationData.length > 0 && (
         <Card>
           <CardHeader>
@@ -287,7 +284,6 @@ export function Correlation() {
         </Card>
       )}
 
-      
       <Card variant="bordered">
         <CardContent className="py-4">
           <h4 className="font-medium text-gray-900 dark:text-white mb-2">Como interpretar a correlação</h4>

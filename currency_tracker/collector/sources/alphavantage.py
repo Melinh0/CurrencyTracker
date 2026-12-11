@@ -1,8 +1,3 @@
-# ============================================
-# CurrencyTracker - Alpha Vantage Source
-# ============================================
-# Documentação: https://www.alphavantage.co/documentation/
-# Requer API key gratuita: https://www.alphavantage.co/support/#api-key
 
 import httpx
 from typing import List, Dict, Any, Optional
@@ -14,7 +9,6 @@ from .base import BaseSource, ExchangeRate, CollectionResult, RateType
 
 
 class AVFunction(str, Enum):
-    """Funções da API Alpha Vantage"""
     CURRENCY_EXCHANGE_RATE = "CURRENCY_EXCHANGE_RATE"
     FX_DAILY = "FX_DAILY"
     FX_WEEKLY = "FX_WEEKLY"
@@ -23,7 +17,6 @@ class AVFunction(str, Enum):
 
 
 class AlphaVantageSource(BaseSource):
-    """Fonte de dados da Alpha Vantage"""
 
     def __init__(self, api_key: str = "", timeout: float = 30.0):
         super().__init__(
@@ -31,12 +24,11 @@ class AlphaVantageSource(BaseSource):
             base_url="https://www.alphavantage.co/query",
             api_key=api_key,
             timeout=timeout,
-            rate_limit=5  # 5 req/min para free tier
+            rate_limit=5
         )
         self.client = httpx.AsyncClient(timeout=timeout)
 
     async def fetch_rates(self, base: str, quotes: List[str]) -> CollectionResult:
-        """Busca taxas em tempo real (CURRENCY_EXCHANGE_RATE)"""
         start_time = datetime.utcnow()
         errors = []
         rates = []
@@ -53,7 +45,6 @@ class AlphaVantageSource(BaseSource):
             )
 
         try:
-            # Alpha Vantage faz uma requisição por par
             for quote in quotes:
                 self._rate_limit_wait()
 
@@ -68,7 +59,6 @@ class AlphaVantageSource(BaseSource):
                 response.raise_for_status()
                 data = response.json()
 
-                # Verifica erro da API
                 if "Error Message" in data:
                     errors.append(f"{base}/{quote}: {data['Error Message']}")
                     continue
@@ -99,7 +89,6 @@ class AlphaVantageSource(BaseSource):
         )
 
     def _parse_realtime_response(self, data: Dict, base: str, quote: str) -> Optional[ExchangeRate]:
-        """Parse da resposta CURRENCY_EXCHANGE_RATE"""
         try:
             rate_data = data.get("Realtime Currency Exchange Rate", {})
             if not rate_data:
@@ -112,7 +101,6 @@ class AlphaVantageSource(BaseSource):
             if rate <= 0:
                 return None
 
-            # Timestamp: "6. Last Refreshed" = "2024-01-15 12:00:00"
             timestamp_str = rate_data.get("6. Last Refreshed", "")
             timestamp = datetime.utcnow()
             if timestamp_str:
@@ -134,16 +122,14 @@ class AlphaVantageSource(BaseSource):
             return None
 
     def parse_response(self, response: Dict[str, Any], base: str, quotes: List[str]) -> List[ExchangeRate]:
-        """Método abstrato - não usado diretamente (usa fetch_rates)"""
         return []
 
     async def fetch_historical_daily(
         self,
         base: str,
         quote: str,
-        outputsize: str = "compact"  # "compact" (100) ou "full" (tudo)
+        outputsize: str = "compact"
     ) -> List[ExchangeRate]:
-        """Busca dados históricos diários (FX_DAILY)"""
         rates = []
 
         if not self.api_key:
@@ -170,7 +156,6 @@ class AlphaVantageSource(BaseSource):
             time_series = data.get("Time Series FX (Daily)", {})
             for date_str, values in time_series.items():
                 try:
-                    # Values: "1. open", "2. high", "3. low", "4. close"
                     close_rate = Decimal(str(values.get("4. close", 0)))
                     if close_rate <= 0:
                         continue
@@ -199,10 +184,9 @@ class AlphaVantageSource(BaseSource):
         self,
         base: str,
         quote: str,
-        interval: str = "60min",  # 1min, 5min, 15min, 30min, 60min
+        interval: str = "60min",
         outputsize: str = "compact"
     ) -> List[ExchangeRate]:
-        """Busca dados intraday (FX_INTRADAY)"""
         rates = []
 
         if not self.api_key:

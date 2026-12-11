@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - Data Validator
-# ============================================
 
 from typing import List, Dict, Any, Optional
 from decimal import Decimal
@@ -14,7 +11,6 @@ from currency_tracker.config.settings import get_currency_config
 
 @dataclass
 class ValidationResult:
-    """Resultado da validação"""
     valid: bool
     rate: ExchangeRate
     warnings: List[str]
@@ -24,7 +20,6 @@ class ValidationResult:
 
 @dataclass
 class OutlierDetectionResult:
-    """Resultado da detecção de outliers"""
     is_outlier: bool
     method: str
     value: float
@@ -33,7 +28,6 @@ class OutlierDetectionResult:
 
 
 class RateValidator:
-    """Validador de taxas de câmbio"""
 
     def __init__(self):
         self.config = get_currency_config()
@@ -42,11 +36,9 @@ class RateValidator:
         self._max_history = 100
 
     def validate(self, rate: ExchangeRate) -> ValidationResult:
-        """Valida uma taxa individual"""
         warnings = []
         errors = []
 
-        # 1. Validação básica
         if rate.rate <= 0:
             errors.append("Rate must be positive")
 
@@ -59,29 +51,24 @@ class RateValidator:
         if rate.bid and rate.ask and rate.bid > rate.ask:
             warnings.append("Bid price higher than ask (inverted spread)")
 
-        # 2. Validação de spread
         if rate.spread:
             max_spread = Decimal(str(self.validation_config.get("max_spread_percent", 5.0)))
             if rate.spread > max_spread:
                 warnings.append(f"Spread {rate.spread:.2f}% exceeds maximum {max_spread}%")
 
-        # 3. Validação de taxa mínima
         min_rate = Decimal(str(self.validation_config.get("min_rate", 0.0001)))
         if rate.rate < min_rate:
             errors.append(f"Rate {rate.rate} below minimum {min_rate}")
 
-        # 4. Detecção de outliers (se temos histórico)
         key = f"{rate.base_currency}/{rate.quote_currency}"
         outlier_result = self._detect_outlier(key, rate)
         if outlier_result.is_outlier:
             warnings.append(f"Potential outlier detected: {outlier_result.method} (value={outlier_result.value:.4f}, threshold={outlier_result.threshold:.4f})")
 
-        # 5. Validação de variação brusca
         change_result = self._check_rate_change(key, rate)
         if change_result:
             warnings.append(f"Large rate change detected: {change_result:.2f}%")
 
-        # Adiciona ao histórico
         self._add_to_history(key, rate)
 
         valid = len(errors) == 0
@@ -94,7 +81,6 @@ class RateValidator:
         )
 
     def _detect_outlier(self, key: str, rate: ExchangeRate) -> OutlierDetectionResult:
-        """Detecta outliers usando IQR ou Z-score"""
         method = self.validation_config.get("outlier_method", "iqr")
         threshold = self.validation_config.get("outlier_threshold", 1.5)
 
@@ -108,7 +94,7 @@ class RateValidator:
                 details={"reason": "insufficient_history", "history_size": len(history)}
             )
 
-        values = [float(r.rate) for r in history[-50:]]  # Últimos 50
+        values = [float(r.rate) for r in history[-50:]]
         current = float(rate.rate)
 
         if method == "iqr":
@@ -125,7 +111,6 @@ class RateValidator:
             )
 
     def _iqr_outlier(self, values: List[float], current: float, multiplier: float) -> OutlierDetectionResult:
-        """Detecção por IQR (Interquartile Range)"""
         try:
             q1 = statistics.quantiles(values, n=4)[0]
             q3 = statistics.quantiles(values, n=4)[2]
@@ -152,7 +137,6 @@ class RateValidator:
             )
 
     def _zscore_outlier(self, values: List[float], current: float, threshold: float) -> OutlierDetectionResult:
-        """Detecção por Z-score"""
         try:
             mean = statistics.mean(values)
             stdev = statistics.stdev(values) if len(values) > 1 else 0
@@ -186,7 +170,6 @@ class RateValidator:
             )
 
     def _check_rate_change(self, key: str, rate: ExchangeRate) -> Optional[float]:
-        """Verifica variação brusca comparando com última taxa"""
         history = self._recent_rates.get(key, [])
         if not history:
             return None
@@ -203,13 +186,11 @@ class RateValidator:
         return None
 
     def _add_to_history(self, key: str, rate: ExchangeRate):
-        """Adiciona taxa ao histórico"""
         self._recent_rates[key].append(rate)
         if len(self._recent_rates[key]) > self._max_history:
             self._recent_rates[key] = self._recent_rates[key][-self._max_history:]
 
     def get_statistics(self, key: str) -> Dict[str, Any]:
-        """Retorna estatísticas do histórico"""
         history = self._recent_rates.get(key, [])
         if not history:
             return {}
@@ -228,7 +209,6 @@ class RateValidator:
 
 
 class CrossSourceValidator:
-    """Validador cruzado entre múltiplas fontes"""
 
     def __init__(self, max_spread_percent: float = 2.0):
         self.max_spread_percent = max_spread_percent
@@ -237,16 +217,6 @@ class CrossSourceValidator:
         self,
         rates_by_source: Dict[str, List[ExchangeRate]]
     ) -> Dict[str, List[ValidationResult]]:
-        """
-        Valida consenso entre fontes para cada par de moedas.
-
-        Args:
-            rates_by_source: Dict[source_name, List[ExchangeRate]]
-
-        Returns:
-            Dict[source_name, List[ValidationResult]]
-        """
-        # Agrupa por par de moedas
         pairs: Dict[str, Dict[str, ExchangeRate]] = defaultdict(dict)
 
         for source, rates in rates_by_source.items():
@@ -258,7 +228,6 @@ class CrossSourceValidator:
 
         for pair, source_rates in pairs.items():
             if len(source_rates) < 2:
-                # Não tem como validar consenso com uma fonte só
                 for source, rate in source_rates.items():
                     results[source].append(ValidationResult(
                         valid=True,
@@ -268,7 +237,6 @@ class CrossSourceValidator:
                     ))
                 continue
 
-            # Calcula mediana das taxas
             rate_values = [float(r.rate) for r in source_rates.values()]
             median_rate = statistics.median(rate_values)
 
@@ -296,10 +264,6 @@ class CrossSourceValidator:
         self,
         rates_by_source: Dict[str, List[ExchangeRate]]
     ) -> Dict[str, ExchangeRate]:
-        """
-        Calcula taxa de consenso (mediana) para cada par.
-        Retorna dict[pair, consensus_rate]
-        """
         pairs: Dict[str, List[ExchangeRate]] = defaultdict(list)
 
         for source, rates in rates_by_source.items():
@@ -312,11 +276,9 @@ class CrossSourceValidator:
             if not rates:
                 continue
 
-            # Usa mediana como consenso
             rate_values = [float(r.rate) for r in rates]
             median_rate = statistics.median(rate_values)
 
-            # Cria taxa de consenso baseada na primeira fonte
             base_rate = rates[0]
             consensus_rate = ExchangeRate(
                 base_currency=base_rate.base_currency,

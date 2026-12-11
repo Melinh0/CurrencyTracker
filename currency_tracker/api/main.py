@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - FastAPI Application
-# ============================================
 
 import asyncio
 import os
@@ -13,11 +10,10 @@ from fastapi_cache.backends.redis import RedisBackend
 import redis.asyncio as redis
 import structlog
 
-from currency_tracker.api.routes import rates, predictions, currencies, alerts, health, models
+from currency_tracker.api.routes import rates, predictions, currencies, alerts, health, models, assistant
 from currency_tracker.api.dependencies import close_connections
 from currency_tracker.config.settings import get_settings
 
-# Configuração de logging estruturado
 structlog.configure(
     processors=[
         structlog.stdlib.filter_by_level,
@@ -39,7 +35,6 @@ logger = structlog.get_logger()
 
 
 async def _demo_ticker(interval: int, base: str):
-    """Gera ticks demo recorrentes para os valores se atualizarem sozinhos"""
     from currency_tracker.api.dependencies import get_rate_repo
 
     while True:
@@ -57,13 +52,10 @@ async def _demo_ticker(interval: int, base: str):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Application lifespan manager"""
     settings = get_settings()
 
-    # Startup
     logger.info("Starting CurrencyTracker API", version="0.1.0")
 
-    # Inicializa cache Redis
     try:
         redis_client = redis.from_url(settings.redis.url, encoding="utf-8", decode_responses=True)
         FastAPICache.init(RedisBackend(redis_client), prefix="currency-tracker-cache")
@@ -71,7 +63,6 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("Redis cache not available", error=str(e))
 
-    # Ticker demo: atualiza as cotações recorrentemente (0 desliga)
     demo_interval = int(os.getenv("DEMO_TICK_INTERVAL_SECONDS", "60"))
     demo_task = None
     if demo_interval > 0:
@@ -80,7 +71,6 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    # Shutdown
     if demo_task:
         demo_task.cancel()
         try:
@@ -92,7 +82,6 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
-    """Cria instância da aplicação FastAPI"""
     settings = get_settings()
 
     app = FastAPI(
@@ -105,28 +94,25 @@ def create_app() -> FastAPI:
         lifespan=lifespan
     )
 
-    # Middlewares
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],  # Configurar adequadamente em produção
+        allow_origins=["*"],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
     app.add_middleware(GZipMiddleware, minimum_size=1000)
 
-    # Prefixo da API v1
     api_prefix = settings.api_v1_prefix
 
-    # Inclui routers
     app.include_router(health.router, prefix=api_prefix)
     app.include_router(rates.router, prefix=api_prefix)
     app.include_router(predictions.router, prefix=api_prefix)
     app.include_router(currencies.router, prefix=api_prefix)
     app.include_router(alerts.router, prefix=api_prefix)
     app.include_router(models.router, prefix=api_prefix)
+    app.include_router(assistant.router, prefix=api_prefix)
 
-    # Root endpoint
     @app.get("/")
     async def root():
         return {
@@ -139,7 +125,6 @@ def create_app() -> FastAPI:
     return app
 
 
-# Instância global para uvicorn
 app = create_app()
 
 
@@ -151,5 +136,5 @@ if __name__ == "__main__":
         host="0.0.0.0",
         port=8000,
         reload=settings.debug,
-        log_config=None  # Usa structlog
+        log_config=None
     )

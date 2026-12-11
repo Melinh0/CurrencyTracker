@@ -3,6 +3,7 @@ import { Layout } from '@/components/layout/Layout'
 import { Overview } from '@/pages/Overview'
 import { Comparison } from '@/pages/Comparison'
 import { Predictions } from '@/pages/Predictions'
+import { Assistant } from '@/pages/Assistant'
 import { Correlation } from '@/pages/Correlation'
 import { Alerts } from '@/pages/Alerts'
 import { Settings } from '@/pages/Settings'
@@ -10,9 +11,6 @@ import { Button } from '@/components/ui/Button'
 import { RefreshCw } from 'lucide-react'
 import { Component, ReactNode } from 'react'
 
-/**
- * Error Boundary Component - Class component for error handling
- */
 interface ErrorBoundaryProps {
   children: ReactNode
   fallback?: ReactNode
@@ -45,9 +43,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 }
 
-/**
- * Error fallback UI component
- */
 function ErrorFallback() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-gray-900">
@@ -73,6 +68,7 @@ function App() {
           <Route path="/" element={<Overview />} />
           <Route path="/comparison" element={<Comparison />} />
           <Route path="/predictions" element={<Predictions />} />
+          <Route path="/assistant" element={<Assistant />} />
           <Route path="/correlation" element={<Correlation />} />
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/settings" element={<Settings />} />

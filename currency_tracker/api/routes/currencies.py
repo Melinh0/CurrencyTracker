@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - Currencies API Routes
-# ============================================
 
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -23,7 +20,6 @@ async def list_currencies(
     active_only: bool = Query(default=True),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Lista todas as moedas"""
     currencies = await repo.get_all_currencies(active_only)
     return [CurrencyResponse.model_validate(c) for c in currencies]
 
@@ -38,7 +34,6 @@ async def get_currency(
     code: str,
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Busca detalhes de uma moeda"""
     currency = await repo.get_currency(code)
 
     if not currency:
@@ -56,7 +51,6 @@ async def get_currency(
     description="Returns the full currency configuration from YAML"
 )
 async def get_currency_config():
-    """Retorna configuração completa de moedas"""
     config = load_currency_config()
     return {
         "base_currency": config.base_currency,
@@ -73,7 +67,6 @@ async def get_currency_config():
     description="Returns configuration for a specific currency"
 )
 async def get_currency_config_by_code(code: str):
-    """Busca config de uma moeda específica"""
     config = load_currency_config()
     currency = config.get_currency(code)
 
@@ -96,11 +89,9 @@ async def list_sources(
     active_only: bool = Query(default=True),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Lista fontes de dados"""
     if active_only:
         sources = await repo.get_active_sources()
     else:
-        # Precisaria de método para listar todas
         sources = await repo.get_active_sources()
 
     return [DataSourceResponse.model_validate(s) for s in sources]
@@ -116,7 +107,6 @@ async def get_source(
     name: str,
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    """Busca detalhes de uma fonte"""
     source = await repo.get_source(name)
 
     if not source:

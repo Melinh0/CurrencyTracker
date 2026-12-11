@@ -1,6 +1,3 @@
-# ============================================
-# CurrencyTracker - Base Source Class
-# ============================================
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -11,22 +8,20 @@ from enum import Enum
 
 
 class RateType(str, Enum):
-    """Tipo de taxa de câmbio"""
-    COMMERCIAL = "commercial"      # Taxa comercial (compra/venda)
-    TOURISM = "tourism"            # Taxa turismo
-    OFFICIAL = "official"          # Taxa oficial (PTAX)
-    PARALLEL = "parallel"          # Taxa paralela/blue
-    CRYPTO = "crypto"              # Criptomoeda
+    COMMERCIAL = "commercial"
+    TOURISM = "tourism"
+    OFFICIAL = "official"
+    PARALLEL = "parallel"
+    CRYPTO = "crypto"
 
 
 @dataclass
 class ExchangeRate:
-    """Taxa de câmbio coletada"""
     base_currency: str
     quote_currency: str
-    rate: Decimal                    # 1 base = X quote (ex: 1 USD = 5.20 BRL)
-    bid: Optional[Decimal] = None    # Preço de compra (bid)
-    ask: Optional[Decimal] = None    # Preço de venda (ask)
+    rate: Decimal
+    bid: Optional[Decimal] = None
+    ask: Optional[Decimal] = None
     rate_type: RateType = RateType.COMMERCIAL
     source: str = ""
     timestamp: datetime = None
@@ -40,14 +35,12 @@ class ExchangeRate:
 
     @property
     def spread(self) -> Optional[Decimal]:
-        """Spread entre ask e bid"""
         if self.bid and self.ask and self.bid > 0:
             return ((self.ask - self.bid) / self.bid) * Decimal("100")
         return None
 
     @property
     def mid_rate(self) -> Decimal:
-        """Taxa média (mid)"""
         if self.bid and self.ask:
             return (self.bid + self.ask) / Decimal("2")
         return self.rate
@@ -68,7 +61,6 @@ class ExchangeRate:
 
 @dataclass
 class CollectionResult:
-    """Resultado de uma coleta"""
     success: bool
     rates: List[ExchangeRate]
     errors: List[str]
@@ -82,7 +74,6 @@ class CollectionResult:
 
 
 class BaseSource(ABC):
-    """Classe base para fontes de dados de câmbio"""
 
     def __init__(
         self,
@@ -90,7 +81,7 @@ class BaseSource(ABC):
         base_url: str,
         api_key: str = "",
         timeout: float = 30.0,
-        rate_limit: float = 1.0  # requests per second
+        rate_limit: float = 1.0
     ):
         self.name = name
         self.base_url = base_url.rstrip("/")
@@ -101,35 +92,13 @@ class BaseSource(ABC):
 
     @abstractmethod
     async def fetch_rates(self, base: str, quotes: List[str]) -> CollectionResult:
-        """
-        Busca taxas de câmbio para as moedas especificadas.
-
-        Args:
-            base: Moeda base (ex: "BRL")
-            quotes: Lista de moedas de cotação (ex: ["USD", "EUR", "GBP"])
-
-        Returns:
-            CollectionResult com as taxas coletadas
-        """
         pass
 
     @abstractmethod
     def parse_response(self, response: Any, base: str, quotes: List[str]) -> List[ExchangeRate]:
-        """
-        Converte resposta da API em lista de ExchangeRate.
-
-        Args:
-            response: Resposta bruta da API
-            base: Moeda base
-            quotes: Moedas solicitadas
-
-        Returns:
-            Lista de ExchangeRate parseadas
-        """
         pass
 
     def _rate_limit_wait(self) -> None:
-        """Aguarda se necessário para respeitar rate limit"""
         if self._last_request_time:
             elapsed = (datetime.utcnow() - self._last_request_time).total_seconds()
             min_interval = 1.0 / self.rate_limit if self.rate_limit > 0 else 0
@@ -148,7 +117,6 @@ class BaseSource(ABC):
         rate_type: RateType = RateType.COMMERCIAL,
         raw_data: Dict = None
     ) -> ExchangeRate:
-        """Cria um ExchangeRate com validação básica"""
         return ExchangeRate(
             base_currency=base,
             quote_currency=quote,
@@ -161,7 +129,6 @@ class BaseSource(ABC):
         )
 
     async def health_check(self) -> bool:
-        """Verifica se a fonte está disponível"""
         try:
             result = await self.fetch_rates("USD", ["BRL"])
             return result.success and len(result.rates) > 0
