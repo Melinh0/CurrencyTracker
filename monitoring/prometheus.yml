@@ -13,12 +13,10 @@ alerting:
 rule_files: []
 
 scrape_configs:
-  # Prometheus self-monitoring
   - job_name: 'prometheus'
     static_configs:
       - targets: ['localhost:9090']
 
-  # FastAPI Application
   - job_name: 'currency-api'
     metrics_path: '/metrics'
     static_configs:
@@ -27,7 +25,6 @@ scrape_configs:
           service: 'currency-api'
     scrape_interval: 30s
 
-  # Collector Service
   - job_name: 'currency-collector'
     metrics_path: '/metrics'
     static_configs:
@@ -36,7 +33,6 @@ scrape_configs:
           service: 'currency-collector'
     scrape_interval: 30s
 
-  # ML Trainer Service
   - job_name: 'currency-ml-trainer'
     metrics_path: '/metrics'
     static_configs:
@@ -45,7 +41,6 @@ scrape_configs:
           service: 'currency-ml-trainer'
     scrape_interval: 60s
 
-  # Alerts Service
   - job_name: 'currency-alerts'
     metrics_path: '/metrics'
     static_configs:
@@ -54,7 +49,6 @@ scrape_configs:
           service: 'currency-alerts'
     scrape_interval: 60s
 
-  # PostgreSQL Exporter
   - job_name: 'postgres'
     static_configs:
       - targets: ['postgres-exporter:9187']
@@ -62,7 +56,6 @@ scrape_configs:
           service: 'postgres'
     scrape_interval: 30s
 
-  # Redis Exporter
   - job_name: 'redis'
     static_configs:
       - targets: ['redis-exporter:9121']
@@ -70,7 +63,6 @@ scrape_configs:
           service: 'redis'
     scrape_interval: 30s
 
-  # InfluxDB
   - job_name: 'influxdb'
     metrics_path: '/metrics'
     static_configs:
@@ -79,7 +71,6 @@ scrape_configs:
           service: 'influxdb'
     scrape_interval: 30s
 
-  # Node Exporter (host metrics)
   - job_name: 'node'
     static_configs:
       - targets: ['node-exporter:9100']
@@ -87,7 +78,6 @@ scrape_configs:
           service: 'node'
     scrape_interval: 30s
 
-  # cAdvisor (container metrics)
   - job_name: 'cadvisor'
     static_configs:
       - targets: ['cadvisor:8080']

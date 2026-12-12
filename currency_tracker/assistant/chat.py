@@ -435,8 +435,6 @@ async def handle_chat(
             }
 
         if parsed.intent in ("greeting", "help", "fallback"):
-            # LLM local (Ollama) para respostas conversacionais; se estiver
-            # indisponivel, cai para os templates deterministicos abaixo.
             llm_reply = await local_llm.complete(message)
             if llm_reply:
                 return {

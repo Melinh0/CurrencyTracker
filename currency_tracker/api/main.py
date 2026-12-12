@@ -3,7 +3,7 @@ import asyncio
 import os
 from contextlib import asynccontextmanager
 
-try:  # garante que o .env (DEMO_TICK_INTERVAL_SECONDS etc.) chegue ao os.getenv
+try:
     from dotenv import load_dotenv
     load_dotenv()
 except Exception:

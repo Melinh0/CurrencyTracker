@@ -13,7 +13,6 @@ from currency_tracker.storage.models import (
     ExchangeRate, Alert, ModelRegistry, RateTypeEnum,
 )
 
-# Taxas de referencia reais (fonte unica: currency_tracker.config.reference_rates)
 from currency_tracker.config.reference_rates import REFERENCE_RATES as BASE_RATES
 
 VOLATILITY = {
@@ -105,9 +104,6 @@ async def main():
                 total += 1
                 ts += timedelta(days=1)
     print(f"Inseridas {total} taxas históricas ({DAYS + 1} dias x {len(BASE_RATES)} pares)")
-
-    # Alertas demo REMOVIDOS: o usuario comeca com a lista vazia e cria
-    # os proprios alertas pela interface (a limpeza acima ja apaga os antigos).
 
     async with repo.session() as session:
         usd = await repo.get_currency("USD")

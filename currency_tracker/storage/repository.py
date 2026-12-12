@@ -347,9 +347,6 @@ class RateRepository:
                 ref = get_reference_rate(quote_code) if quote_code else None
                 new_rate = float(r.rate) * (1 + random.gauss(0, 0.002))
                 if ref:
-                    # Mean reversion: puxa 10% da deviacao por tick para as
-                    # cotacoes continuarem proximas das taxas reais de mercado
-                    # (USD 5.76, EUR 6.20, GBP 7.43 ...) sem parar de oscilar.
                     new_rate *= 1 + 0.10 * ((ref - new_rate) / ref)
                 spread_pct = random.uniform(0.15, 0.80)
                 half = spread_pct / 200.0

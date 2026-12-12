@@ -1,10 +1,6 @@
-# ============================================
-# CurrencyTracker - Makefile
-# ============================================
 
 .PHONY: help install dev test lint format typecheck clean build up down logs shell db-migrate db-seed train predict
 
-# Default target
 help:
 	@echo "CurrencyTracker - Available commands:"
 	@echo ""
@@ -34,9 +30,6 @@ help:
 	@echo "Maintenance:"
 	@echo "  clean        - Clean build artifacts"
 
-# ============================================
-# Development
-# ============================================
 
 install:
 	pip install --upgrade pip
@@ -76,9 +69,6 @@ clean:
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	find . -type f -name "*.pyc" -delete
 
-# ============================================
-# Docker
-# ============================================
 
 build:
 	docker-compose build --parallel
@@ -119,9 +109,6 @@ shell:
 shell-db:
 	docker-compose exec postgres psql -U currency_user -d currency_tracker
 
-# ============================================
-# Database
-# ============================================
 
 db-migrate:
 	docker-compose exec api alembic upgrade head
@@ -143,9 +130,6 @@ db-reset:
 	make db-migrate
 	make db-seed
 
-# ============================================
-# ML Operations
-# ============================================
 
 train:
 	docker-compose exec ml-trainer python -m currency_tracker.ml.training.scheduler --once
@@ -163,9 +147,6 @@ predict-currency:
 	read -p "Horizon days (default 7): " horizon; \
 	docker-compose exec api python -c "import asyncio; from currency_tracker.ml.prediction.service import prediction_service; asyncio.run(prediction_service.predict('$$base', '$$quote', int('$$horizon') or 7))"
 
-# ============================================
-# Collector Operations
-# ============================================
 
 collect-once:
 	docker-compose exec collector python -m currency_tracker.collector.scheduler --once
@@ -173,9 +154,6 @@ collect-once:
 collect-continuous:
 	docker-compose exec collector python -m currency_tracker.collector.scheduler
 
-# ============================================
-# Monitoring
-# ============================================
 
 prometheus-reload:
 	curl -X POST http://localhost:9090/-/reload
@@ -183,9 +161,6 @@ prometheus-reload:
 grafana-import:
 	@echo "Import dashboards from monitoring/grafana/dashboards/"
 
-# ============================================
-# Utilities
-# ============================================
 
 check-config:
 	docker-compose config

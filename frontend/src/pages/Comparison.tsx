@@ -35,8 +35,6 @@ export function Comparison() {
   }, [searchParams])
   const selectedKey = selectedQuotes.join(',')
 
-  // Sempre busca os pares contra o BRL (a base que existe no banco) e
-  // converte para a moeda base escolhida pelo usuario (taxas cruzadas).
   const fetchData = useCallback(async () => {
     setLoading(true)
     setError(null)
@@ -68,8 +66,6 @@ export function Comparison() {
   const [changes, setChanges] = useState<Map<string, number>>(new Map())
   const [historyLoading, setHistoryLoading] = useState<Set<string>>(new Set())
 
-  // Variação no período: busca a historica de cada moeda selecionada
-  // (vs BRL) e depois converte a variação relativa para a base escolhida.
   useEffect(() => {
     if (!rates.length) return
 
@@ -153,7 +149,6 @@ export function Comparison() {
     setSearchParams({ ...Object.fromEntries(searchParams), quotes: codes.join(',') })
   }
 
-  // --- Conversão de taxas (cruzadas via BRL) ---
   const rowFor = (code: string) => rates.find(r => r.quote === code)
 
   const rateOf = (base: string, quote: string): number | null => {
