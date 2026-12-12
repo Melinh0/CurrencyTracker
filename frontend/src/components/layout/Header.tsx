@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Menu, X, Bell, Sun, Moon, ChevronDown, User, Settings } from 'lucide-react'
+import { Menu, X, Bell, ChevronDown, User, Settings } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { api, type AlertResponse } from '@/lib/api'
-import { useSettings, applyDarkMode } from '@/lib/settings'
 import { cn, formatRelativeTime } from '@/lib/utils'
 
 const navigation = [
@@ -28,17 +27,8 @@ export function Header() {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [alertsOpen, setAlertsOpen] = useState(false)
   const [alerts, setAlerts] = useState<AlertResponse[]>([])
-  const [settings, updateSettings] = useSettings()
   const location = useLocation()
   const navigate = useNavigate()
-
-  const darkMode = settings.darkMode
-
-  const toggleDarkMode = () => {
-    const next = !darkMode
-    applyDarkMode(next)
-    updateSettings({ darkMode: next })
-  }
 
   useEffect(() => {
     let active = true
@@ -98,17 +88,6 @@ export function Header() {
 
         <div className="flex items-center gap-2">
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={toggleDarkMode}
-            aria-label={darkMode ? 'Alternar para modo claro' : 'Alternar para modo escuro'}
-            title={darkMode ? 'Modo claro' : 'Modo escuro'}
-          >
-            {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-          </Button>
-
-          {}
           <div className="relative">
             <Button
               variant="ghost"
@@ -240,17 +219,6 @@ export function Header() {
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-gray-200 bg-white py-4 dark:border-gray-700 dark:bg-gray-900 animate-slide-down">
           <nav className="mx-auto max-w-screen-2xl px-4" aria-label="Mobile navigation">
-            <div className="flex items-center justify-between mb-4">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={toggleDarkMode}
-                aria-label={darkMode ? 'Alternar para modo claro' : 'Alternar para modo escuro'}
-              >
-                {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-                <span>{darkMode ? 'Modo Claro' : 'Modo Escuro'}</span>
-              </Button>
-            </div>
             <ul className="space-y-1" role="list">
               {navigation.map((item) => {
                 const isActive = location.pathname === item.href ||

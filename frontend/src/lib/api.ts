@@ -179,6 +179,7 @@ export type ChatResponse = {
   prediction?: PredictionResponse
   context?: Record<string, unknown>
   horizon_options?: number[]
+  llm_model?: string | null
   suggestions: string[]
 }
 
@@ -287,11 +288,18 @@ async function getPrediction(
   baseCurrency: string,
   quoteCurrency: string,
   horizonDays: number = 30,
-  modelType: string = 'auto'
+  modelType: string = 'auto',
+  confidenceLevel?: number
 ) {
   const response = await axiosInstance.get<PredictionResponse>(
     `predictions/${baseCurrency}/${quoteCurrency}`,
-    { params: { horizon_days: horizonDays, model_type: modelType } }
+    {
+      params: {
+        horizon_days: horizonDays,
+        model_type: modelType,
+        ...(confidenceLevel ? { confidence_level: confidenceLevel } : {}),
+      },
+    }
   )
   return response.data
 }

@@ -55,7 +55,7 @@ export function Predictions() {
     setPredictLoading(true)
     setError(null)
     try {
-      const result = await api.getPrediction(baseCurrency, quoteCurrency, horizon, modelName)
+      const result = await api.getPrediction(baseCurrency, quoteCurrency, horizon, modelName, confidence)
       setPrediction(result)
     } catch (err) {
       setError('Erro ao gerar previsão. Verifique se existe modelo treinado para este par.')
@@ -63,7 +63,7 @@ export function Predictions() {
     } finally {
       setPredictLoading(false)
     }
-  }, [baseCurrency, quoteCurrency, horizon, modelName])
+  }, [baseCurrency, quoteCurrency, horizon, modelName, confidence])
 
   const fetchModels = useCallback(async () => {
     try {
@@ -140,7 +140,7 @@ export function Predictions() {
           <Select
             value={baseCurrency}
             onChange={handleBaseChange}
-            options={rates.map(r => ({ value: r.base, label: r.base }))}
+            options={Array.from(new Set(rates.map(r => r.base))).map(b => ({ value: b, label: b }))}
             className="w-36"
           />
           <span className="text-gray-400">/</span>
@@ -174,7 +174,10 @@ export function Predictions() {
           />
           <Button
             variant={activeTab === 'predict' ? 'primary' : 'secondary'}
-            onClick={() => setActiveTab('predict')}
+            onClick={() => {
+              setActiveTab('predict')
+              fetchPrediction()
+            }}
             disabled={predictLoading}
           >
             <Sparkles className="h-4 w-4" />
@@ -219,6 +222,7 @@ export function Predictions() {
                 </CardHeader>
                 <CardContent>
                   <PredictionChart
+                    key={`${horizon}-${confidence}-${modelName}-${baseCurrency}-${quoteCurrency}`}
                     prediction={prediction}
                     baseCurrency={baseCurrency}
                     currentRate={currentPair?.rate}

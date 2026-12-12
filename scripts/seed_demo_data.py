@@ -13,11 +13,8 @@ from currency_tracker.storage.models import (
     ExchangeRate, Alert, ModelRegistry, RateTypeEnum,
 )
 
-BASE_RATES = {
-    "USD": 5.40, "EUR": 5.85, "GBP": 6.80, "JPY": 0.036, "RUB": 0.060,
-    "ARS": 0.0062, "CLP": 0.0058, "COP": 0.0013, "MXN": 0.31, "CNY": 0.75,
-    "INR": 0.065, "ZAR": 0.29, "AUD": 3.55, "CAD": 3.90, "CHF": 6.10, "TRY": 0.155,
-}
+# Taxas de referencia reais (fonte unica: currency_tracker.config.reference_rates)
+from currency_tracker.config.reference_rates import REFERENCE_RATES as BASE_RATES
 
 VOLATILITY = {
     "USD": 0.006, "EUR": 0.006, "GBP": 0.007, "JPY": 0.007, "RUB": 0.012,
@@ -109,23 +106,8 @@ async def main():
                 ts += timedelta(days=1)
     print(f"Inseridas {total} taxas históricas ({DAYS + 1} dias x {len(BASE_RATES)} pares)")
 
-    async with repo.session() as session:
-        usd = await repo.get_currency("USD")
-        eur = await repo.get_currency("EUR")
-        if usd and eur:
-            session.add(Alert(
-                name="USD acima de 5.60", description="Alerta quando USD/BRL passar de 5.60",
-                base_currency_id=brl.id, quote_currency_id=usd.id,
-                condition_type="above", threshold_value=Decimal("5.60"),
-                priority="high", is_active=True,
-            ))
-            session.add(Alert(
-                name="EUR abaixo de 5.70", description="Alerta quando EUR/BRL cair abaixo de 5.70",
-                base_currency_id=brl.id, quote_currency_id=eur.id,
-                condition_type="below", threshold_value=Decimal("5.70"),
-                priority="medium", is_active=True,
-            ))
-    print("Alertas demo criados: 2")
+    # Alertas demo REMOVIDOS: o usuario comeca com a lista vazia e cria
+    # os proprios alertas pela interface (a limpeza acima ja apaga os antigos).
 
     async with repo.session() as session:
         usd = await repo.get_currency("USD")

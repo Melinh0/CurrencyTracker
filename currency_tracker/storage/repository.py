@@ -338,9 +338,19 @@ class RateRepository:
 
             max_ts = max(r.rate_timestamp for r in latest)
             now = max(datetime.utcnow(), max_ts + timedelta(seconds=1))
+
+            from currency_tracker.config.reference_rates import get_reference_rate
+
             count = 0
             for r in latest:
-                new_rate = float(r.rate) * (1 + random.gauss(0, 0.004))
+                quote_code = r.quote_currency_rel.code if r.quote_currency_rel else None
+                ref = get_reference_rate(quote_code) if quote_code else None
+                new_rate = float(r.rate) * (1 + random.gauss(0, 0.002))
+                if ref:
+                    # Mean reversion: puxa 10% da deviacao por tick para as
+                    # cotacoes continuarem proximas das taxas reais de mercado
+                    # (USD 5.76, EUR 6.20, GBP 7.43 ...) sem parar de oscilar.
+                    new_rate *= 1 + 0.10 * ((ref - new_rate) / ref)
                 spread_pct = random.uniform(0.15, 0.80)
                 half = spread_pct / 200.0
                 session.add(ExchangeRate(

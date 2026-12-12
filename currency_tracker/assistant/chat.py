@@ -7,6 +7,7 @@ from typing import Any, Dict, Optional
 import structlog
 
 from currency_tracker.api.routes.predictions import _statistical_forecast
+from currency_tracker.assistant.llm import llm as local_llm
 from currency_tracker.config.settings import get_currency_config, get_settings
 from currency_tracker.storage.repository import RateRepository
 
@@ -432,6 +433,18 @@ async def handle_chat(
                     f"E em 30 dias?",
                 ],
             }
+
+        if parsed.intent in ("greeting", "help", "fallback"):
+            # LLM local (Ollama) para respostas conversacionais; se estiver
+            # indisponivel, cai para os templates deterministicos abaixo.
+            llm_reply = await local_llm.complete(message)
+            if llm_reply:
+                return {
+                    "reply": llm_reply,
+                    "intent": parsed.intent,
+                    "suggestions": suggestions,
+                    "llm_model": local_llm.model,
+                }
 
         if parsed.intent == "greeting":
             return {

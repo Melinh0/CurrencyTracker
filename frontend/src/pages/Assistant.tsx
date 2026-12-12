@@ -11,6 +11,7 @@ interface ChatMessage {
   text: string
   simulation?: SimulationResponse
   suggestions?: string[]
+  llmModel?: string
 }
 
 const DEFAULT_SUGGESTIONS = [
@@ -65,6 +66,7 @@ export function Assistant() {
         text: res.reply,
         simulation: res.simulation,
         suggestions: res.suggestions,
+        llmModel: res.llm_model ?? undefined,
       }
       setMessages((prev) => [...prev, assistantMsg])
       if (res.context) setContext(res.context)
@@ -139,6 +141,7 @@ export function Assistant() {
         </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           Converse comigo para simular a compra de uma moeda e ver se ela vai valorizar ou desvalorizar no futuro.
+          Respostas conversacionais usam um LLM pequeno local (Ollama) quando disponível.
         </p>
       </div>
 
@@ -166,6 +169,11 @@ export function Assistant() {
               >
                 {msg.text}
               </div>
+              {msg.llmModel && (
+                <p className="mt-1 pl-1 text-[11px] text-gray-400 dark:text-gray-500">
+                  🧠 LLM local: {msg.llmModel}
+                </p>
+              )}
               {msg.simulation && (
                 <SimulationCard
                   simulation={msg.simulation}

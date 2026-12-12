@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, Bell, BellOff, Edit, Trash2, Mail, MessageSquare, Send, Globe } from 'lucide-react'
+import { Plus, Bell, BellOff, Edit, Trash2, Mail, MessageSquare, Send, Globe, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/Card'
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
 import { Input } from '@/components/ui/Input'
 import { Badge } from '@/components/ui/Badge'
@@ -32,6 +32,7 @@ const NOTIFICATION_CHANNELS = [
 export function Alerts() {
   const [alerts, setAlerts] = useState<AlertResponse[]>([])
   const [rates, setRates] = useState<{ base: string; quote: string; rate: number }[]>([])
+  const [currencyOptions, setCurrencyOptions] = useState<{ value: string; label: string }[]>([])
   const [saving, setSaving] = useState<number | string | null>(null)
   const [deleting, setDeleting] = useState<number | null>(null)
   const [showModal, setShowModal] = useState(false)
@@ -73,6 +74,16 @@ export function Alerts() {
   useEffect(() => {
     fetchAlerts()
     fetchRates()
+    api.getCurrencyConfig()
+      .then(cfg => {
+        setCurrencyOptions(
+          cfg.currencies.map(c => ({
+            value: c.code.toUpperCase(),
+            label: `${c.code.toUpperCase()} — ${c.name}`,
+          }))
+        )
+      })
+      .catch(() => {})
   }, [fetchAlerts, fetchRates])
 
   const openCreateModal = () => {
@@ -309,34 +320,45 @@ export function Alerts() {
       </Card>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl bg-white shadow-xl dark:bg-gray-800">
-            <form onSubmit={handleSubmit}>
-              <CardHeader className="border-b border-gray-200 dark:border-gray-700">
-                <CardTitle>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800">
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-gray-200 px-6 py-4 dark:border-gray-700">
+              <div>
+                <h2 className="text-base font-semibold text-gray-900 dark:text-white">
                   {editingAlert ? 'Editar Alerta' : 'Criar Novo Alerta'}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6 p-6">
+                </h2>
+                <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+                  Defina a condição, o valor limite e como ser notificado
+                </p>
+              </div>
+              <Button type="button" variant="ghost" size="sm" onClick={closeModal} aria-label="Fechar">
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Input
-                    label="Nome do Alerta"
-                    value={formData.name || ''}
-                    onChange={e => handleInputChange('name', e.target.value)}
-                    placeholder="Ex: USD acima de 5.50"
-                    required
-                  />
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Nome do Alerta"
+                      value={formData.name || ''}
+                      onChange={e => handleInputChange('name', e.target.value)}
+                      placeholder="Ex: USD acima de 5.76"
+                      required
+                    />
+                  </div>
                   <Select
                     label="Moeda Base"
                     value={formData.base_currency || 'BRL'}
                     onChange={(value) => handleInputChange('base_currency', value)}
-                    options={rates.map(r => ({ value: r.base, label: r.base }))}
+                    options={currencyOptions.length ? currencyOptions : [{ value: 'BRL', label: 'BRL — Real Brasileiro' }]}
                   />
                   <Select
                     label="Moeda Cotação"
                     value={formData.quote_currency || 'USD'}
                     onChange={(value) => handleInputChange('quote_currency', value)}
-                    options={rates.filter(r => r.quote !== formData.base_currency).map(r => ({ value: r.quote, label: r.quote }))}
+                    options={(currencyOptions.length ? currencyOptions : [{ value: 'USD', label: 'USD — Dólar Americano' }]).filter(o => o.value !== (formData.base_currency || 'BRL'))}
                   />
                   <Select
                     label="Condição"
@@ -348,7 +370,7 @@ export function Alerts() {
                     label="Valor Limite"
                     type="number"
                     step="0.0001"
-                    value={formData.threshold_value || 0}
+                    value={formData.threshold_value ?? 0}
                     onChange={e => handleInputChange('threshold_value', Number(e.target.value))}
                     required
                   />
@@ -361,22 +383,30 @@ export function Alerts() {
                   <Input
                     label="Intervalo de Verificação (seg)"
                     type="number"
-                    value={formData.check_interval_seconds || 60}
+                    value={formData.check_interval_seconds ?? 60}
                     onChange={e => handleInputChange('check_interval_seconds', Number(e.target.value))}
                   />
                   <Input
                     label="Cooldown (seg)"
                     type="number"
-                    value={formData.cooldown_seconds || 3600}
+                    value={formData.cooldown_seconds ?? 3600}
                     onChange={e => handleInputChange('cooldown_seconds', Number(e.target.value))}
                   />
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Descrição (opcional)"
+                      value={formData.description || ''}
+                      onChange={e => handleInputChange('description', e.target.value)}
+                      placeholder="Descrição do alerta..."
+                    />
+                  </div>
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                     Canais de Notificação
                   </label>
-                  <div className="flex flex-wrap gap-3">
+                  <div className="flex flex-wrap gap-2">
                     {NOTIFICATION_CHANNELS.map(channel => (
                       <label
                         key={channel.id}
@@ -384,7 +414,7 @@ export function Alerts() {
                           'inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer transition-colors',
                           formData[`notify_${channel.id}` as keyof typeof formData]
                             ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-500 dark:bg-primary-900/30 dark:text-primary-300'
-                            : 'border-gray-300 hover:bg-gray-50 dark:border-gray-600 dark:hover:bg-gray-800/50'
+                            : 'border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800/50'
                         )}
                       >
                         <input
@@ -408,23 +438,16 @@ export function Alerts() {
                     placeholder="https://seu-webhook.com/endpoint"
                   />
                 )}
+              </div>
 
-                <Input
-                  label="Descrição (opcional)"
-                  value={formData.description || ''}
-                  onChange={e => handleInputChange('description', e.target.value)}
-                  placeholder="Descrição do alerta..."
-                  className="mt-4"
-                />
-              </CardContent>
-              <CardFooter className="border-t border-gray-200 dark:border-gray-700 justify-end">
+              <div className="flex shrink-0 justify-end gap-3 border-t border-gray-200 px-6 py-4 dark:border-gray-700">
                 <Button type="button" variant="secondary" onClick={closeModal}>
                   Cancelar
                 </Button>
                 <Button type="submit" loading={saving === (editingAlert?.id || 'new')}>
                   {editingAlert ? 'Salvar Alterações' : 'Criar Alerta'}
                 </Button>
-              </CardFooter>
+              </div>
             </form>
           </div>
         </div>

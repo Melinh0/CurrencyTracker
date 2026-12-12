@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { RefreshCw, ArrowUp, ArrowDown, Minus } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -17,6 +17,8 @@ const TIME_RANGES = [
   { value: '365', label: '1 ano' },
 ]
 
+const MAJORS = ['USD', 'EUR', 'GBP', 'JPY']
+
 export function Comparison() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [rates, setRates] = useState<ExchangeRateLatest[]>([])
@@ -26,12 +28,20 @@ export function Comparison() {
 
   const baseCurrency = searchParams.get('base') || 'BRL'
   const timeRange = searchParams.get('range') || '30'
+  const selectedQuotes = useMemo(() => {
+    const param = searchParams.get('quotes')
+    if (param === null) return MAJORS
+    return param.split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
+  }, [searchParams])
+  const selectedKey = selectedQuotes.join(',')
 
+  // Sempre busca os pares contra o BRL (a base que existe no banco) e
+  // converte para a moeda base escolhida pelo usuario (taxas cruzadas).
   const fetchData = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const ratesData = await api.getLatestRates(baseCurrency)
+      const ratesData = await api.getLatestRates('BRL')
       setRates(ratesData)
     } catch (err) {
       setError('Erro ao carregar taxas. Verifique sua conexão.')
@@ -39,7 +49,7 @@ export function Comparison() {
     } finally {
       setLoading(false)
     }
-  }, [baseCurrency])
+  }, [])
 
   useEffect(() => {
     fetchData()
@@ -58,77 +68,146 @@ export function Comparison() {
   const [changes, setChanges] = useState<Map<string, number>>(new Map())
   const [historyLoading, setHistoryLoading] = useState<Set<string>>(new Set())
 
+  // Variação no período: busca a historica de cada moeda selecionada
+  // (vs BRL) e depois converte a variação relativa para a base escolhida.
   useEffect(() => {
     if (!rates.length) return
 
-    const fetchHistory = async () => {
-      const newChanges = new Map<string, number>()
-      const loadingSet = new Set<string>()
+    const needed = new Set<string>(selectedQuotes)
+    if (baseCurrency !== 'BRL') needed.add(baseCurrency)
 
-      rates.forEach(rate => {
-        if (rate.quote === baseCurrency) return
-        loadingSet.add(rate.quote)
-      })
+    const fetchHistory = async () => {
+      const brlChanges = new Map<string, number>()
+      const loadingSet = new Set<string>(needed)
       setHistoryLoading(loadingSet)
 
       await Promise.all(
-        rates
-          .filter(r => r.quote !== baseCurrency)
-          .map(async (rate) => {
-            try {
-              const history = await api.getRatesHistory({
-                base: baseCurrency,
-                quote: rate.quote,
-                start_date: new Date(Date.now() - Number(timeRange) * 24 * 60 * 60 * 1000).toISOString(),
-                end_date: new Date().toISOString(),
-                limit: 1000,
-              })
+        Array.from(needed).map(async (code) => {
+          try {
+            const history = await api.getRatesHistory({
+              base: 'BRL',
+              quote: code,
+              start_date: new Date(Date.now() - Number(timeRange) * 24 * 60 * 60 * 1000).toISOString(),
+              end_date: new Date().toISOString(),
+              limit: 1000,
+            })
 
-              const sorted = [...history].sort(
-                (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-              )
-              if (sorted.length >= 2) {
-                const first = sorted[0].rate
-                const last = sorted[sorted.length - 1].rate
-                const pct = ((last - first) / first) * 100
-                newChanges.set(rate.quote, pct)
-              } else {
-                newChanges.set(rate.quote, 0)
-              }
-            } catch {
-              newChanges.set(rate.quote, 0)
-            } finally {
-              loadingSet.delete(rate.quote)
-              setHistoryLoading(new Set(loadingSet))
+            const sorted = [...history].sort(
+              (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+            )
+            if (sorted.length >= 2) {
+              const first = sorted[0].rate
+              const last = sorted[sorted.length - 1].rate
+              brlChanges.set(code, ((last - first) / first) * 100)
+            } else {
+              brlChanges.set(code, 0)
             }
-          })
+          } catch {
+            brlChanges.set(code, 0)
+          } finally {
+            loadingSet.delete(code)
+            setHistoryLoading(new Set(loadingSet))
+          }
+        })
       )
-      setChanges(newChanges)
+
+      const baseChange = baseCurrency === 'BRL' ? 0 : (brlChanges.get(baseCurrency) ?? 0)
+      const denom = 1 + baseChange / 100
+      const relative = new Map<string, number>()
+      selectedQuotes.forEach(q => {
+        const c = brlChanges.get(q)
+        relative.set(q, c === undefined ? 0 : ((1 + c / 100) / denom - 1) * 100)
+      })
+      setChanges(relative)
     }
 
     fetchHistory()
-  }, [rates, baseCurrency, timeRange])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rates, baseCurrency, timeRange, selectedKey])
 
   const handleRefresh = () => {
     fetchData()
   }
 
   const handleBaseChange = (value: string) => {
-    setSearchParams({ ...Object.fromEntries(searchParams), base: value })
+    const next = selectedQuotes.filter(q => q !== value)
+    setSearchParams({
+      ...Object.fromEntries(searchParams),
+      base: value,
+      quotes: next.join(','),
+    })
   }
 
   const handleRangeChange = (value: string) => {
     setSearchParams({ ...Object.fromEntries(searchParams), range: value })
   }
 
-  const comparisonData = rates
-    .filter(r => r.quote !== baseCurrency)
-    .map(rate => ({
-      quote: rate.quote,
-      rate: rate.rate,
-      change_pct: changes.get(rate.quote) || 0,
-      current: rate.rate,
-    }))
+  const toggleQuote = (code: string) => {
+    const next = selectedQuotes.includes(code)
+      ? selectedQuotes.filter(q => q !== code)
+      : [...selectedQuotes, code]
+    setSearchParams({ ...Object.fromEntries(searchParams), quotes: next.join(',') })
+  }
+
+  const setQuotes = (codes: string[]) => {
+    setSearchParams({ ...Object.fromEntries(searchParams), quotes: codes.join(',') })
+  }
+
+  // --- Conversão de taxas (cruzadas via BRL) ---
+  const rowFor = (code: string) => rates.find(r => r.quote === code)
+
+  const rateOf = (base: string, quote: string): number | null => {
+    if (base === quote) return 1
+    if (base === 'BRL') return rowFor(quote)?.rate ?? null
+    if (quote === 'BRL') {
+      const r = rowFor(base)
+      return r ? 1 / r.rate : null
+    }
+    const rb = rowFor(base)
+    const rq = rowFor(quote)
+    return rb && rq ? rq.rate / rb.rate : null
+  }
+
+  const bidAskOf = (base: string, quote: string): { bid: number | null; ask: number | null } => {
+    if (base === quote) return { bid: 1, ask: 1 }
+    if (base === 'BRL') {
+      const r = rowFor(quote)
+      return { bid: r?.bid ?? null, ask: r?.ask ?? null }
+    }
+    if (quote === 'BRL') {
+      const r = rowFor(base)
+      return r && r.bid && r.ask ? { bid: 1 / r.ask, ask: 1 / r.bid } : { bid: null, ask: null }
+    }
+    const rb = rowFor(base)
+    const rq = rowFor(quote)
+    if (!rb || !rq) return { bid: null, ask: null }
+    return {
+      bid: rq.bid && rb.ask ? rq.bid / rb.ask : null,
+      ask: rq.ask && rb.bid ? rq.ask / rb.bid : null,
+    }
+  }
+
+  const availableQuotes = rates.map(r => r.quote).filter(q => q !== baseCurrency)
+
+  const baseOptions = useMemo(() => {
+    const codes = Array.from(currencyMap.keys())
+    if (!codes.length) return [{ value: 'BRL', label: 'BRL — Real Brasileiro' }]
+    codes.sort((a, b) => (a === 'BRL' ? -1 : b === 'BRL' ? 1 : a.localeCompare(b)))
+    return codes.map(c => ({ value: c, label: `${c} — ${currencyMap.get(c)?.name || c}` }))
+  }, [currencyMap])
+
+  const comparisonData = selectedQuotes
+    .map(quote => {
+      const rate = rateOf(baseCurrency, quote)
+      if (rate === null) return null
+      return {
+        quote,
+        rate,
+        change_pct: changes.get(quote) || 0,
+        current: rate,
+      }
+    })
+    .filter((d): d is { quote: string; rate: number; change_pct: number; current: number } => d !== null)
     .sort((a, b) => b.change_pct - a.change_pct)
 
   return (
@@ -144,9 +223,9 @@ export function Comparison() {
           <Select
             value={baseCurrency}
             onChange={handleBaseChange}
-            options={rates.map(r => ({ value: r.base, label: r.base }))}
+            options={baseOptions}
             placeholder="Moeda Base"
-            className="w-36"
+            className="w-56"
           />
           <Select
             value={timeRange}
@@ -160,6 +239,64 @@ export function Comparison() {
           </Button>
         </div>
       </div>
+
+      {/* Seleção de moedas para comparar */}
+      <Card>
+        <CardContent>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-sm font-medium text-gray-700 dark:text-gray-300">
+              Moedas para comparar:
+            </span>
+            {availableQuotes.map(code => {
+              const active = selectedQuotes.includes(code)
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => toggleQuote(code)}
+                  aria-pressed={active}
+                  className={cn(
+                    'rounded-full border px-3 py-1.5 text-sm font-medium transition-colors',
+                    active
+                      ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
+                      : 'border-gray-300 text-gray-600 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-800'
+                  )}
+                  title={currencyMap.get(code)?.name}
+                >
+                  {code}
+                  <span className="ml-1.5 text-xs font-normal opacity-70">
+                    {currencyMap.get(code)?.name}
+                  </span>
+                </button>
+              )
+            })}
+            <span className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-700" />
+            <button
+              type="button"
+              onClick={() => setQuotes(availableQuotes)}
+              className="rounded-full px-3 py-1.5 text-sm text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20"
+            >
+              Todas
+            </button>
+            <button
+              type="button"
+              onClick={() => setQuotes(MAJORS.filter(m => availableQuotes.includes(m)))}
+              className="rounded-full px-3 py-1.5 text-sm text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20"
+            >
+              Principais
+            </button>
+            {selectedQuotes.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setQuotes([])}
+                className="rounded-full px-3 py-1.5 text-sm text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+              >
+                Limpar
+              </button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       {error && (
         <div className="rounded-lg border border-danger-200 bg-danger-50 p-4 dark:border-danger-800 dark:bg-danger-900/30">
@@ -179,8 +316,9 @@ export function Comparison() {
               height={Math.max(400, comparisonData.length * 35)}
             />
           ) : (
-            <div className="h-64 flex items-center justify-center text-gray-500 dark:text-gray-400">
-              Nenhuma moeda para comparar
+            <div className="h-64 flex flex-col items-center justify-center gap-2 text-gray-500 dark:text-gray-400">
+              <p>Nenhuma moeda selecionada</p>
+              <p className="text-sm">Toque em uma moeda acima para adicioná-la à comparação.</p>
             </div>
           )}
         </CardContent>
@@ -214,7 +352,8 @@ export function Comparison() {
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
                 {comparisonData.map((data) => {
-                  const rate = rates.find(r => r.quote === data.quote)
+                  const rate = rowFor(data.quote)
+                  const { bid, ask } = bidAskOf(baseCurrency, data.quote)
                   const change = changes.get(data.quote) || 0
                   const isLoading = historyLoading.has(data.quote)
 
@@ -229,8 +368,8 @@ export function Comparison() {
                         )}
                       </td>
                       <td className="px-4 py-3 font-mono text-gray-900 dark:text-white">{formatCurrency(data.rate, baseCurrency, 4)}</td>
-                      <td className="px-4 py-3 font-mono text-success-600 dark:text-success-400">{rate?.bid ? formatCurrency(rate.bid, baseCurrency, 4) : '—'}</td>
-                      <td className="px-4 py-3 font-mono text-danger-600 dark:text-danger-400">{rate?.ask ? formatCurrency(rate.ask, baseCurrency, 4) : '—'}</td>
+                      <td className="px-4 py-3 font-mono text-success-600 dark:text-success-400">{bid ? formatCurrency(bid, baseCurrency, 4) : '—'}</td>
+                      <td className="px-4 py-3 font-mono text-danger-600 dark:text-danger-400">{ask ? formatCurrency(ask, baseCurrency, 4) : '—'}</td>
                       <td className="px-4 py-3">
                         {rate?.spread ? (
                           <Badge variant={rate.spread > 1 ? 'warning' : 'success'}>{formatPercent(rate.spread)}</Badge>

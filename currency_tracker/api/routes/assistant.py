@@ -23,6 +23,7 @@ class ChatResponse(BaseModel):
     prediction: Optional[Dict[str, Any]] = None
     context: Optional[Dict[str, Any]] = None
     horizon_options: Optional[List[int]] = None
+    llm_model: Optional[str] = None
     suggestions: List[str] = []
 
 
