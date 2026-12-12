@@ -2,6 +2,12 @@
 import asyncio
 import os
 from contextlib import asynccontextmanager
+
+try:  # garante que o .env (DEMO_TICK_INTERVAL_SECONDS etc.) chegue ao os.getenv
+    from dotenv import load_dotenv
+    load_dotenv()
+except Exception:
+    pass
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -63,7 +69,7 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("Redis cache not available", error=str(e))
 
-    demo_interval = int(os.getenv("DEMO_TICK_INTERVAL_SECONDS", "60"))
+    demo_interval = int(os.getenv("DEMO_TICK_INTERVAL_SECONDS", "30"))
     demo_task = None
     if demo_interval > 0:
         demo_task = asyncio.create_task(_demo_ticker(demo_interval, settings.base_currency))
