@@ -7,6 +7,7 @@ import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
 import { PredictionChart, PredictionTable, PredictionSummary } from '@/components/charts/PredictionChart'
 import { api, type PredictionResponse, type ModelResponse } from '@/lib/api'
+import { useSettings } from '@/lib/settings'
 import { formatDate } from '@/lib/utils'
 
 const HORIZONS = [
@@ -36,8 +37,9 @@ export function Predictions() {
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'predict' | 'models' | 'train'>('predict')
 
+  const [settings] = useSettings()
   const baseCurrency = searchParams.get('base') || 'BRL'
-  const quoteCurrency = searchParams.get('quote') || 'USD'
+  const quoteCurrency = searchParams.get('quote') || settings.defaultQuote || 'USD'
   const horizon = Number(searchParams.get('horizon') || '7')
   const modelName = searchParams.get('model') || 'auto'
   const confidence = Number(searchParams.get('confidence') || '0.95')
@@ -79,10 +81,10 @@ export function Predictions() {
     setError(null)
     try {
       const result = await api.trainModels({
+        target_currency: quoteCurrency,
         base_currency: baseCurrency,
-        quote_currency: quoteCurrency,
         model_types: ['xgboost', 'lightgbm', 'random_forest'],
-        horizon_days: horizon,
+        prediction_horizon: horizon,
       })
       console.log('Treinamento concluído!', result)
       fetchModels()
@@ -106,7 +108,8 @@ export function Predictions() {
   }, [fetchPrediction, activeTab])
 
   const handleBaseChange = (value: string) => {
-    setSearchParams({ ...Object.fromEntries(searchParams), base: value, quote: value === 'BRL' ? 'USD' : 'BRL' })
+    const nextQuote = value === 'BRL' ? (settings.defaultQuote || 'USD') : 'BRL'
+    setSearchParams({ ...Object.fromEntries(searchParams), base: value, quote: nextQuote })
   }
 
   const handleQuoteChange = (value: string) => {

@@ -1,6 +1,7 @@
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status, BackgroundTasks
+import structlog
 
 from currency_tracker.api.schemas import (
     PredictionRequest,
@@ -15,6 +16,8 @@ from currency_tracker.storage.repository import RateRepository
 from currency_tracker.api.dependencies import get_rate_repo
 
 router = APIRouter(prefix="/predictions", tags=["Predictions"])
+
+logger = structlog.get_logger()
 
 
 @router.post(
@@ -332,9 +335,42 @@ async def get_prediction_by_path(
     confidence_level: float = Query(default=0.95, ge=0.5, le=0.99),
     repo: RateRepository = Depends(get_rate_repo)
 ):
+    model_name = None if model_type in (None, "auto", "statistical") else model_type
+    try:
+        if not prediction_service.repository._session_factory:
+            await prediction_service.initialize()
+        result = await prediction_service.predict(
+            base=base,
+            quote=quote,
+            horizon_days=horizon_days,
+            model_name=model_name,
+            confidence_level=confidence_level,
+        )
+        if "error" not in result and result.get("predictions"):
+            return _normalize_model_prediction(result)
+    except Exception as e:
+        logger.warning("Model prediction failed, using statistical fallback", error=str(e))
+
     return await _statistical_forecast(
         repo, base, quote, horizon_days, model_type, confidence_level
     )
+
+
+def _normalize_model_prediction(result: Dict[str, Any]) -> Dict[str, Any]:
+    model_label = str(result.get("model") or "ml")
+    resolved_type = model_label.split("_", 1)[-1] if "_" in model_label else model_label
+    return {
+        "base": result["base"],
+        "quote": result["quote"],
+        "horizon_days": result["horizon_days"],
+        "confidence_level": result["confidence_level"],
+        "model": {
+            "model_type": resolved_type,
+            "name": model_label,
+        },
+        "predictions": result["predictions"],
+        "generated_at": result["generated_at"],
+    }
 
 
 @router.post(

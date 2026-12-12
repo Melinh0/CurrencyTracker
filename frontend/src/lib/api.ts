@@ -315,11 +315,14 @@ async function getModels() {
 }
 
 async function trainModels(params: {
+  target_currency: string
   base_currency: string
-  quote_currency: string
   model_types?: string[]
   model_type?: string
-  horizon_days: number
+  prediction_horizon: number
+  lookback_days?: number
+  test_size?: number
+  min_training_samples?: number
 }) {
   const response = await axiosInstance.post<{ model: ModelResponse }>('models/train', params)
   return response.data

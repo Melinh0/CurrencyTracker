@@ -93,6 +93,11 @@ export function RateChart({
 
   const showBB = showBollinger && bollingerData.some(d => d !== undefined)
 
+  const lastPoint = sorted[sorted.length - 1]
+  const lastPointLabel = lastPoint?.timestamp
+    ? ` · ${formatDate(lastPoint.timestamp, 'dd/MM HH:mm')}`
+    : ''
+
   return (
     <div className="w-full" style={{ height: `${height}px` }}>
       <ResponsiveContainer width="100%" height={height}>
@@ -216,7 +221,7 @@ export function RateChart({
               strokeWidth={1}
               strokeDasharray="5 5"
               label={{
-                value: `Atual: ${formatCurrency(currentRate, baseCurrency, 4)}`,
+                value: `Atual: ${formatCurrency(currentRate, baseCurrency, 4)}${lastPointLabel}`,
                 position: 'right',
                 fill: theme.refLine,
                 fontSize: 11,

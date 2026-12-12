@@ -7,7 +7,7 @@ import { Select } from '@/components/ui/Select'
 import { RateChart, RateChangeChart } from '@/components/charts/RateChart'
 import { api, type ExchangeRateLatest, type RateStatistics, type CurrencyInfo } from '@/lib/api'
 import { useSettings } from '@/lib/settings'
-import { formatCurrency, formatPercent, formatRelativeTime, cn } from '@/lib/utils'
+import { formatCurrency, formatPercent, formatRelativeTime, formatDate, cn } from '@/lib/utils'
 
 const TIME_RANGES = [
   { value: '7', label: '7 dias' },
@@ -173,6 +173,9 @@ export function Overview() {
                   {formatPercent(periodChange)} <span className="font-normal text-gray-400">em {rangeLabel}</span>
                 </p>
               )}
+              <p className="mt-2 text-xs text-gray-400 dark:text-gray-500">
+                Cotado em {formatDate(current.timestamp, 'dd/MM/yyyy HH:mm')}
+              </p>
             </CardContent>
           </Card>
           <MiniStat label="Compra (bid)" value={current.bid ? formatCurrency(current.bid, BASE, 4) : '—'} tone="success" />

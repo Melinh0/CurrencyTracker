@@ -1,17 +1,19 @@
 
-import json
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel as PydanticBaseModel
+import structlog
+import json
 
+from currency_tracker.ml.training.pipeline import train_currency_model
 from currency_tracker.storage.repository import RateRepository
-from currency_tracker.storage.models import ModelRegistry
 from currency_tracker.api.dependencies import get_rate_repo
 
 router = APIRouter(tags=["Models"])
+
+logger = structlog.get_logger()
 
 
 class TrainRequestFrontend(PydanticBaseModel):
@@ -22,9 +24,16 @@ class TrainRequestFrontend(PydanticBaseModel):
     horizon_days: int = 7
 
 
-def _serialize_model(m: ModelRegistry) -> Dict[str, Any]:
+def _serialize_model(m) -> Dict[str, Any]:
     def _f(v):
         return float(v) if v is not None else None
+
+    hyperparameters = m.hyperparameters
+    if isinstance(hyperparameters, str):
+        try:
+            hyperparameters = json.loads(hyperparameters)
+        except Exception:
+            hyperparameters = {}
 
     val_rmse = _f(m.val_rmse)
     val_mae = _f(m.val_mae)
@@ -39,7 +48,7 @@ def _serialize_model(m: ModelRegistry) -> Dict[str, Any]:
         "model_type": m.model_type,
         "target_currency": m.target_currency.code if m.target_currency else None,
         "base_currency": m.base_currency.code if m.base_currency else None,
-        "hyperparameters": m.hyperparameters,
+        "hyperparameters": hyperparameters,
         "trained_at": m.trained_at.isoformat() if m.trained_at else None,
         "is_active": m.is_active,
         "is_production": m.is_production,
@@ -50,6 +59,7 @@ def _serialize_model(m: ModelRegistry) -> Dict[str, Any]:
         "val_rmse": val_rmse,
         "test_mae": _f(m.test_mae),
         "test_rmse": _f(m.test_rmse),
+        "model_path": m.model_path,
         "mae": val_mae,
         "rmse": val_rmse,
         "accuracy": accuracy,
@@ -81,76 +91,52 @@ async def train_models(
             detail=f"Unknown currency pair {base}/{quote}"
         )
 
-    end = datetime.utcnow()
-    start = end - timedelta(days=365)
-    rates = await repo.get_rates_history(base, quote, start, end, limit=2000)
-
-    if not rates or len(rates) < 60:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Dados insuficientes para treinar {base}/{quote} (mínimo 60 pontos, encontrado {len(rates or [])})"
-        )
-
-    rates = sorted(rates, key=lambda r: r.rate_timestamp)
-    y = np.array([float(r.rate) for r in rates], dtype=float)
-    x = np.arange(len(y), dtype=float)
-
-    split = int(len(y) * 0.8)
-    x_train, y_train = x[:split], y[:split]
-    x_val, y_val = x[split:], y[split:]
-
-    coef = np.polyfit(x_train, y_train, 1)
-
-    def _metrics(xs, ys):
-        pred = np.polyval(coef, xs)
-        mae = float(np.mean(np.abs(ys - pred)))
-        rmse = float(np.sqrt(np.mean((ys - pred) ** 2)))
-        return mae, rmse
-
-    train_mae, train_rmse = _metrics(x_train, y_train)
-    val_mae, val_rmse = _metrics(x_val, y_val)
-
     model_types = request.model_types or ([request.model_type] if request.model_type else ["linear_trend"])
 
-    saved_models: List[ModelRegistry] = []
-    for mt in model_types:
-        m = ModelRegistry(
-            name=f"{quote}_{mt}",
-            version="0.1.0",
-            model_type=mt,
-            target_currency_id=quote_cur.id,
-            base_currency_id=base_cur.id,
-            hyperparameters=json.dumps({
-                "slope": float(coef[0]),
-                "intercept": float(coef[1]),
-                "horizon_days": request.horizon_days,
-                "train_samples": split,
-            }),
-            train_mae=train_mae,
-            train_rmse=train_rmse,
-            val_mae=val_mae,
-            val_rmse=val_rmse,
-            test_mae=val_mae,
-            test_rmse=val_rmse,
-            status="ready",
-            is_active=True,
-            is_production=(mt == model_types[0]),
-            trained_at=datetime.utcnow(),
+    try:
+        result = await train_currency_model(
+            target_currency=quote,
+            base_currency=base,
+            model_types=model_types,
+            prediction_horizon=request.horizon_days,
+            lookback_days=365,
+            test_size=0.2,
+            min_training_samples=60,
         )
-        saved = await repo.save_model(m)
-        saved_models.append(saved)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except Exception as e:
+        logger.exception("Training failed", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Falha ao treinar modelos: {str(e)}",
+        )
 
-    best = saved_models[0]
+    registered = await repo.get_all_models(quote)
+    registered = [m for m in registered if m.base_currency and m.base_currency.code == base]
+    registered = sorted(registered, key=lambda m: m.trained_at or datetime.min, reverse=True)
+
+    if not registered:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Nenhum modelo foi registrado",
+        )
+
+    metrics = {
+        "train_mae": None,
+        "train_rmse": None,
+        "val_mae": None,
+        "val_rmse": None,
+    }
+    for mt, res in (result.get("test_results") or {}).items():
+        metrics.setdefault(mt, res)
+
     return {
-        "model": _serialize_model(best),
-        "models": [_serialize_model(m) for m in saved_models],
-        "metrics": {
-            "train_mae": train_mae,
-            "train_rmse": train_rmse,
-            "val_mae": val_mae,
-            "val_rmse": val_rmse,
-        },
+        "model": _serialize_model(registered[0]),
+        "models": [_serialize_model(m) for m in registered],
+        "metrics": metrics,
         "pair": f"{base}/{quote}",
-        "samples": len(y),
-        "timestamp": datetime.utcnow().isoformat(),
+        "samples": result.get("data_samples", 0),
+        "feature_count": result.get("feature_count", 0),
+        "timestamp": result.get("timestamp") or datetime.utcnow().isoformat(),
     }

@@ -49,7 +49,8 @@ class TrainingPipeline:
         self.repository = RateRepository()
         self.feature_engineer = FeatureEngineer(config.feature_config)
 
-        mlflow.set_tracking_uri(self.settings.ml.mlflow_tracking_uri)
+        tracking_uri = self.settings.ml.mlflow_tracking_uri or "sqlite:///mlflow.db"
+        mlflow.set_tracking_uri(tracking_uri)
         mlflow.set_experiment(config.mlflow_experiment)
 
         self.results = {}
@@ -85,16 +86,26 @@ class TrainingPipeline:
                 models_results[model_type] = {"error": str(e)}
 
         test_results = {}
+        val_results = {}
         for model_type, result in models_results.items():
             if "error" not in result:
                 model = result["model"]
                 test_metrics = model.evaluate(X_test, y_test)
                 test_results[model_type] = test_metrics
+                val_results[model_type] = result["val_metrics"]
                 logger.info("Test metrics", model_type=model_type, **test_metrics)
 
-        best_model = self._select_best_model(test_results)
-        if best_model and self.config.register_best:
-            await self._register_model(best_model, test_results[best_model])
+        best_model = self._select_best_model(val_results or test_results)
+        if self.config.register_best:
+            for model_type, result in models_results.items():
+                if "error" in result:
+                    continue
+                metrics = val_results.get(model_type) or test_results.get(model_type) or {}
+                await self._register_model(
+                    model_type,
+                    metrics,
+                    is_production=(model_type == best_model),
+                )
 
         ensemble_result = None
         if len([m for m in models_results if "error" not in models_results[m]]) > 1:
@@ -123,7 +134,7 @@ class TrainingPipeline:
             quote=self.config.target_currency,
             start_date=start_date,
             end_date=end_date,
-            limit=10000
+            limit=100000
         )
 
         if not rates:
@@ -141,14 +152,23 @@ class TrainingPipeline:
             })
 
         df = pd.DataFrame(data)
+        df["timestamp"] = pd.to_datetime(df["timestamp"])
         df = df.sort_values("timestamp").reset_index(drop=True)
 
         df = df.drop_duplicates(subset=["timestamp"], keep="last")
 
-        logger.info("Data loaded", pair=f"{self.config.base_currency}/{self.config.target_currency}",
-                   samples=len(df), date_range=f"{df['timestamp'].min()} to {df['timestamp'].max()}")
+        df["_day"] = df["timestamp"].dt.floor("D")
+        daily = df.groupby("_day").agg(
+            rate=("rate", "last"),
+            bid=("bid", "last"),
+            ask=("ask", "last"),
+        ).reset_index().rename(columns={"_day": "timestamp"})
+        daily = daily.sort_values("timestamp").reset_index(drop=True)
 
-        return df
+        logger.info("Data loaded", pair=f"{self.config.base_currency}/{self.config.target_currency}",
+                   samples=len(daily), date_range=f"{daily['timestamp'].min()} to {daily['timestamp'].max()}")
+
+        return daily
 
     def _create_features(self, df: pd.DataFrame) -> pd.DataFrame:
         df_lagged = create_lagged_dataset(
@@ -244,7 +264,7 @@ class TrainingPipeline:
             for k, v in val_metrics.items():
                 mlflow.log_metric(f"val_{k}", v)
 
-            model_path = f"models/{model_type}"
+            model_path = f"models/{self.config.base_currency}_{self.config.target_currency}/{model_type}"
             os.makedirs(model_path, exist_ok=True)
             model.save(f"{model_path}/model.pkl")
             mlflow.log_artifacts(model_path, artifact_path="model")
@@ -253,7 +273,7 @@ class TrainingPipeline:
             joblib.dump(self.feature_engineer.scaler, f"{model_path}/scaler.pkl")
             mlflow.log_artifact(f"{model_path}/scaler.pkl", artifact_path="model")
 
-            return {
+            result = {
                 "model": model,
                 "model_config": model_config,
                 "train_metrics": train_metrics,
@@ -261,6 +281,8 @@ class TrainingPipeline:
                 "mlflow_run_id": run.info.run_id,
                 "model_path": model_path
             }
+            self.results[model_type] = result
+            return result
 
     def _get_default_hyperparams(self, model_type: str) -> Dict[str, Any]:
         defaults = {
@@ -323,20 +345,23 @@ class TrainingPipeline:
         logger.info("Best model selected", model=best_model, rmse=test_results[best_model].get("rmse"))
         return best_model
 
-    async def _register_model(self, model_type: str, metrics: Dict):
+    async def _register_model(self, model_type: str, metrics: Dict, is_production: bool = False):
         result = self.results.get(model_type)
         if not result:
             return
+
+        target_cur = await self.repository.get_currency(self.config.target_currency)
+        base_cur = await self.repository.get_currency(self.config.base_currency)
 
         model_registry = ModelRegistry(
             name=f"{self.config.target_currency}_{model_type}",
             version="1.0.0",
             model_type=model_type,
-            target_currency_id=0,
-            base_currency_id=0,
+            target_currency_id=target_cur.id if target_cur else 0,
+            base_currency_id=base_cur.id if base_cur else 0,
             hyperparameters=json.dumps(result["model_config"].hyperparameters),
-            train_mae=metrics.get("mae"),
-            train_rmse=metrics.get("rmse"),
+            train_mae=result["train_metrics"].get("mae"),
+            train_rmse=result["train_metrics"].get("rmse"),
             val_mae=result["val_metrics"].get("mae"),
             val_rmse=result["val_metrics"].get("rmse"),
             test_mae=metrics.get("mae"),
@@ -345,7 +370,7 @@ class TrainingPipeline:
             mlflow_run_id=result["mlflow_run_id"],
             status="ready",
             is_active=True,
-            is_production=True
+            is_production=is_production
         )
 
         await self.repository.save_model(model_registry)
@@ -393,10 +418,15 @@ class TrainingPipeline:
         )
 
         with mlflow.start_run(run_name=f"{self.config.target_currency}_ensemble") as run:
-            ensemble = EnsembleModel(ensemble_config)
-            ensemble.train(X_train, y_train)
+            ensemble_models = [v["model"] for v in valid_models.values()]
+            ensemble = EnsembleModel(ensemble_config, models=ensemble_models)
+            ensemble.train(X_train, y_train, eval_set=[(X_val, y_val)])
 
             val_metrics = ensemble.evaluate(X_val, y_val)
+
+            ensemble_path = f"models/{self.config.base_currency}_{self.config.target_currency}/ensemble"
+            os.makedirs(ensemble_path, exist_ok=True)
+            ensemble.save(f"{ensemble_path}/model.pkl")
 
             mlflow.log_metric("val_mae", val_metrics["mae"])
             mlflow.log_metric("val_rmse", val_metrics["rmse"])
@@ -405,6 +435,7 @@ class TrainingPipeline:
             return {
                 "model": ensemble,
                 "val_metrics": val_metrics,
+                "model_path": ensemble_path,
                 "mlflow_run_id": run.info.run_id
             }
 

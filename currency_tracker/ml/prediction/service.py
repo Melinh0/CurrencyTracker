@@ -23,12 +23,15 @@ class PredictionService:
         self.influxdb = InfluxDBClient()
         self.feature_engineer = FeatureEngineer(FeatureConfig())
         self._model_cache: Dict[str, BaseModel] = {}
-        _cache_timestamps: Dict[str, datetime] = {}
+        self._cache_timestamps: Dict[str, datetime] = {}
         self._cache_ttl = timedelta(hours=1)
 
     async def initialize(self):
         await self.repository.initialize()
-        await self.influxdb.connect()
+        try:
+            await self.influxdb.connect()
+        except Exception as e:
+            logger.warning("InfluxDB unavailable, predictions will not be mirrored", error=str(e))
 
     async def close(self):
         await self.repository.close()
@@ -47,7 +50,7 @@ class PredictionService:
         if not model:
             return {"error": "No trained model available", "base": base, "quote": quote}
 
-        lookback_days = max(60, horizon_days * 4)
+        lookback_days = max(240, horizon_days * 4)
         end_date = datetime.utcnow()
         start_date = end_date - timedelta(days=lookback_days)
 
@@ -66,7 +69,7 @@ class PredictionService:
         features_df = self._prepare_features(df, base, quote)
 
         predictions = await self._generate_predictions(
-            model, features_df, horizon_days, confidence_level
+            model, features_df, horizon_days, confidence_level, df=df
         )
 
         await self._save_predictions(base, quote, model, predictions)
@@ -127,30 +130,55 @@ class PredictionService:
         cache_key = f"{base}_{quote}_{model_name or 'best'}"
 
         if cache_key in self._model_cache:
-            cached_time = _cache_timestamps.get(cache_key)
+            cached_time = self._cache_timestamps.get(cache_key)
             if cached_time and datetime.utcnow() - cached_time < self._cache_ttl:
                 return self._model_cache[cache_key]
 
         if model_name:
             models = await self.repository.get_models_for_currency(quote)
-            model_registry = next((m for m in models if m.name == model_name), None)
+            model_registry = next(
+                (m for m in models if m.name == model_name or m.model_type == model_name.lower()),
+                None,
+            )
         else:
             model_registry = await self.repository.get_active_model(quote, base)
+            if model_registry and not model_registry.model_path:
+                candidates = await self.repository.get_models_for_currency(quote)
+                model_registry = next(
+                    (
+                        m for m in candidates
+                        if m.model_path and (m.base_currency is None or m.base_currency.code == base.upper())
+                    ),
+                    None,
+                )
 
-        if not model_registry:
+        if not model_registry or not model_registry.model_path:
             return None
+
+        hyperparameters = model_registry.hyperparameters
+        if isinstance(hyperparameters, str):
+            import json
+            try:
+                hyperparameters = json.loads(hyperparameters)
+            except Exception:
+                hyperparameters = {}
+        hyperparameters = hyperparameters or {}
 
         config = ModelConfig(
             name=model_registry.name,
             model_type=model_registry.model_type,
-            hyperparameters={},
+            hyperparameters=hyperparameters,
             target_currency=quote,
             base_currency=base,
-            prediction_horizon=model_registry.hyperparameters.get("prediction_horizon", 1)
+            prediction_horizon=hyperparameters.get("prediction_horizon", 1)
         )
 
         model = ModelFactory.create(config)
-        model.load(model_registry.model_path)
+        try:
+            model.load(f"{model_registry.model_path}/model.pkl")
+        except Exception as e:
+            logger.warning("Model file could not be loaded", path=model_registry.model_path, error=str(e))
+            return None
 
         import joblib
         scaler_path = f"{model_registry.model_path}/scaler.pkl"
@@ -162,7 +190,7 @@ class PredictionService:
             pass
 
         self._model_cache[cache_key] = model
-        _cache_timestamps[cache_key] = datetime.utcnow()
+        self._cache_timestamps[cache_key] = datetime.utcnow()
 
         return model
 
@@ -176,8 +204,16 @@ class PredictionService:
                 "ask": float(r.ask) if r.ask else None
             })
         df = pd.DataFrame(data)
+        df["timestamp"] = pd.to_datetime(df["timestamp"])
         df = df.sort_values("timestamp").reset_index(drop=True)
-        return df
+        df = df.drop_duplicates(subset=["timestamp"], keep="last")
+        df["_day"] = df["timestamp"].dt.floor("D")
+        daily = df.groupby("_day").agg(
+            rate=("rate", "last"),
+            bid=("bid", "last"),
+            ask=("ask", "last"),
+        ).reset_index().rename(columns={"_day": "timestamp"})
+        return daily.sort_values("timestamp").reset_index(drop=True)
 
     def _prepare_features(self, df: pd.DataFrame, base: str, quote: str) -> pd.DataFrame:
         df_lagged = create_lagged_dataset(df, "rate", n_lags=30, horizon=1)
@@ -197,22 +233,25 @@ class PredictionService:
         model: BaseModel,
         features_df: pd.DataFrame,
         horizon_days: int,
-        confidence_level: float
+        confidence_level: float,
+        df: Optional[pd.DataFrame] = None,
     ) -> List[Dict]:
         predictions = []
 
-        X = self.feature_engineer.transform(features_df)
-
-        current_features = features_df.iloc[-1:].copy()
+        work_df = df.copy() if df is not None else None
+        z_score = {0.90: 1.645, 0.95: 1.96, 0.99: 2.576}.get(round(confidence_level, 2), 1.96)
 
         for day in range(1, horizon_days + 1):
-            X_current = self.feature_engineer.transform(current_features)
+            if work_df is not None:
+                step_features = self._prepare_features(work_df, "", "")
+                X_current = self.feature_engineer.transform(step_features.iloc[-1:])
+            else:
+                X_current = self.feature_engineer.transform(features_df.iloc[-1:])
 
             pred = model.predict(X_current)
             predicted_rate = float(pred[0]) if len(pred) > 0 else float(pred)
 
             std_error = 0.02
-            z_score = 1.96 if confidence_level >= 0.95 else 1.645
             margin = predicted_rate * std_error * z_score
 
             prediction_timestamp = datetime.utcnow() + timedelta(days=day)
@@ -226,10 +265,14 @@ class PredictionService:
                 "confidence_level": confidence_level
             })
 
-            new_row = pd.DataFrame({
-                "timestamp": [prediction_timestamp],
-                "rate": [predicted_rate]
-            })
+            if work_df is not None:
+                new_row = pd.DataFrame({
+                    "timestamp": [prediction_timestamp],
+                    "rate": [predicted_rate],
+                    "bid": [None],
+                    "ask": [None],
+                })
+                work_df = pd.concat([work_df, new_row], ignore_index=True)
 
         return predictions
 
@@ -241,16 +284,23 @@ class PredictionService:
         predictions: List[Dict]
     ):
         models = await self.repository.get_models_for_currency(quote)
-        model_registry = next((m for m in models if m.name == getattr(model, 'config', {}).get('name', '')), None)
+        model_name = getattr(model, "config", None)
+        model_name = model_name.name if model_name is not None else ""
+        model_registry = next((m for m in models if m.name == model_name), None)
 
         if not model_registry:
             return
 
+        base_cur = await self.repository.get_currency(base)
+        quote_cur = await self.repository.get_currency(quote)
+        base_id = base_cur.id if base_cur else 0
+        quote_id = quote_cur.id if quote_cur else 0
+
         for pred in predictions:
             prediction = Prediction(
                 model_id=model_registry.id,
-                base_currency_id=0,
-                quote_currency_id=0,
+                base_currency_id=base_id,
+                quote_currency_id=quote_id,
                 prediction_timestamp=datetime.fromisoformat(pred["date"]),
                 predicted_rate=Decimal(str(pred["predicted_rate"])),
                 lower_bound=Decimal(str(pred["lower_bound"])) if pred["lower_bound"] else None,
@@ -260,17 +310,20 @@ class PredictionService:
             )
             await self.repository.save_prediction(prediction)
 
-            await self.influxdb.write_prediction(
-                base=base,
-                quote=quote,
-                model_name=model_registry.name,
-                prediction_timestamp=datetime.fromisoformat(pred["date"]),
-                predicted_rate=pred["predicted_rate"],
-                lower_bound=pred["lower_bound"],
-                upper_bound=pred["upper_bound"],
-                confidence_level=pred["confidence_level"] * 100,
-                horizon_days=pred["day"]
-            )
+            try:
+                await self.influxdb.write_prediction(
+                    base=base,
+                    quote=quote,
+                    model_name=model_registry.name,
+                    prediction_timestamp=datetime.fromisoformat(pred["date"]),
+                    predicted_rate=pred["predicted_rate"],
+                    lower_bound=pred["lower_bound"],
+                    upper_bound=pred["upper_bound"],
+                    confidence_level=pred["confidence_level"] * 100,
+                    horizon_days=pred["day"]
+                )
+            except Exception as e:
+                logger.warning("InfluxDB mirror skipped", error=str(e))
 
 
 prediction_service = PredictionService()

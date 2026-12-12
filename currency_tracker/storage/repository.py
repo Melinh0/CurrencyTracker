@@ -432,17 +432,19 @@ class RateRepository:
 
     async def get_active_model(self, target_currency: str, base_currency: str = "BRL") -> Optional[ModelRegistry]:
         async with self.session() as session:
+            target_cur = aliased(Currency, name="target_cur")
+            base_cur = aliased(Currency, name="base_cur")
             stmt = select(ModelRegistry).options(
                 joinedload(ModelRegistry.target_currency),
                 joinedload(ModelRegistry.base_currency),
             ).join(
-                Currency, ModelRegistry.target_currency_id == Currency.id
+                target_cur, ModelRegistry.target_currency_id == target_cur.id
             ).join(
-                Currency, ModelRegistry.base_currency_id == Currency.id, isouter=True
+                base_cur, ModelRegistry.base_currency_id == base_cur.id, isouter=True
             ).where(
                 and_(
-                    Currency.code == target_currency.upper(),
-                    Currency.code == base_currency.upper(),
+                    target_cur.code == target_currency.upper(),
+                    base_cur.code == base_currency.upper(),
                     ModelRegistry.is_active == True,
                     ModelRegistry.status == "ready"
                 )
@@ -453,13 +455,14 @@ class RateRepository:
 
     async def get_models_for_currency(self, target_currency: str) -> List[ModelRegistry]:
         async with self.session() as session:
+            target_cur = aliased(Currency, name="target_cur")
             stmt = select(ModelRegistry).options(
                 joinedload(ModelRegistry.target_currency),
                 joinedload(ModelRegistry.base_currency),
             ).join(
-                Currency, ModelRegistry.target_currency_id == Currency.id
+                target_cur, ModelRegistry.target_currency_id == target_cur.id
             ).where(
-                Currency.code == target_currency.upper()
+                target_cur.code == target_currency.upper()
             ).order_by(desc(ModelRegistry.trained_at))
 
             result = await session.execute(stmt)
@@ -480,14 +483,16 @@ class RateRepository:
         limit: int = 100
     ) -> List[Prediction]:
         async with self.session() as session:
+            base_cur = aliased(Currency, name="base_cur")
+            quote_cur = aliased(Currency, name="quote_cur")
             stmt = select(Prediction).join(
-                Currency, Prediction.base_currency_id == Currency.id
+                base_cur, Prediction.base_currency_id == base_cur.id
             ).join(
-                Currency, Prediction.quote_currency_id == Currency.id, isouter=True
+                quote_cur, Prediction.quote_currency_id == quote_cur.id, isouter=True
             ).where(
                 and_(
-                    Currency.code == base.upper(),
-                    Currency.code == quote.upper()
+                    base_cur.code == base.upper(),
+                    quote_cur.code == quote.upper()
                 )
             )
 

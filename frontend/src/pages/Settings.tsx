@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { Moon, Sun, Save, RotateCcw } from 'lucide-react'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
@@ -69,7 +68,6 @@ export function Settings() {
   const [settings, updateSettings] = useSettings()
   const [quotes, setQuotes] = useState<string[]>(['USD'])
   const [savedFlash, setSavedFlash] = useState(false)
-  const navigate = useNavigate()
 
   useState(() => {
     api.getLatestRates('BRL')
@@ -173,23 +171,6 @@ export function Settings() {
           </CardContent>
         </Card>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Atalhos</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" onClick={() => navigate('/')}>
-            Ir para Visão Geral
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => navigate('/alerts')}>
-            Gerenciar alertas
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => navigate('/predictions')}>
-            Ver previsões
-          </Button>
-        </CardContent>
-      </Card>
     </div>
   )
 }
