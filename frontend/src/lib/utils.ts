@@ -40,11 +40,15 @@ export function formatDate(
     const day = String(dateObj.getDate()).padStart(2, '0')
     const month = String(dateObj.getMonth() + 1).padStart(2, '0')
     const year = dateObj.getFullYear().toString()
+    const hours = String(dateObj.getHours()).padStart(2, '0')
+    const minutes = String(dateObj.getMinutes()).padStart(2, '0')
 
     return pattern
       .replace(/dd/g, day)
       .replace(/MM/g, month)
       .replace(/yyyy/g, year)
+      .replace(/HH/g, hours)
+      .replace(/mm/g, minutes)
   }
 
   return new Intl.DateTimeFormat('pt-BR', {

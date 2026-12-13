@@ -6,6 +6,7 @@ import { Predictions } from '@/pages/Predictions'
 import { Assistant } from '@/pages/Assistant'
 import { Correlation } from '@/pages/Correlation'
 import { Alerts } from '@/pages/Alerts'
+import { Investments } from '@/pages/Investments'
 import { Settings } from '@/pages/Settings'
 import { Button } from '@/components/ui/Button'
 import { RefreshCw } from 'lucide-react'
@@ -71,6 +72,7 @@ function App() {
           <Route path="/assistant" element={<Assistant />} />
           <Route path="/correlation" element={<Correlation />} />
           <Route path="/alerts" element={<Alerts />} />
+          <Route path="/investments" element={<Investments />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
