@@ -17,5 +17,5 @@ Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAct
 Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
 if ($stopped) { Write-Host ("Parado: " + ($stopped -join ", ")) -ForegroundColor Green }
-else { Write-Host "Nenhum servico ativo." -ForegroundColor Yellow }
+else { Write-Host "Nenhum serviço ativo." -ForegroundColor Yellow }
 Write-Host "Pronto." -ForegroundColor Green

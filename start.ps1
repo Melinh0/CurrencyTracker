@@ -13,7 +13,7 @@ if (-not (Test-Port 9000)) {
     $env:PYTHONUNBUFFERED = "1"
     Start-Process -FilePath "python" -ArgumentList "-m","uvicorn","backend.api.main:app","--host","127.0.0.1","--port","9000" -WorkingDirectory $root -WindowStyle Hidden
 } else {
-    Write-Host "Backend ja esta rodando." -ForegroundColor Green
+    Write-Host "Backend já está rodando." -ForegroundColor Green
 }
 
 if (-not (Test-Port 4000)) {
@@ -21,7 +21,7 @@ if (-not (Test-Port 4000)) {
     $env:BROWSER = "none"
     Start-Process -FilePath "cmd" -ArgumentList "/c","npm run dev" -WorkingDirectory "$root\frontend" -WindowStyle Hidden
 } else {
-    Write-Host "Frontend ja esta rodando." -ForegroundColor Green
+    Write-Host "Frontend já está rodando." -ForegroundColor Green
 }
 
 Write-Host "`nAguardando inicializacao..." -ForegroundColor Yellow
@@ -37,5 +37,5 @@ if ($ok) {
     Write-Host "Backend  : http://localhost:9000" -ForegroundColor Cyan
     Write-Host "`nAbra http://localhost:4000 no navegador." -ForegroundColor White
 } else {
-    Write-Host "`nTimeout aguardando servicos. Verifique manualmente." -ForegroundColor Red
+    Write-Host "`nTimeout aguardando serviços. Verifique manualmente." -ForegroundColor Red
 }

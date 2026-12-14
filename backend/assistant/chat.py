@@ -344,25 +344,21 @@ def _simulation_reply(sim: Dict[str, Any]) -> str:
 
 def _investments_reply(profile: Dict[str, Any]) -> str:
     lines = [
-        f"Sim, da para receber renda passiva com {profile['currency']} ({profile['currency_name']}). "
-        f"Opcoes com risco zero ou baixo risco:",
+        f"Sim, dá para receber renda passiva com {profile['currency']} ({profile['currency_name']}):",
     ]
     for item in profile["instruments"]:
-        accrual = "rendimento diario" if item["daily_accrual"] else "rendimento no vencimento"
+        accrual = "rende diariamente" if item["daily_accrual"] else "rende no vencimento"
         risk = "risco zero" if item["risk"] == "zero" else "baixo risco"
         lines.append(
             f"• {item['name']}: {item['yield_basis']}, cerca de {item['reference_yield_pct']:.2f}% ao ano, "
-            f"{accrual}, liquidez {item['liquidity'].lower()} ({risk}). {item['notes']}"
+            f"{accrual}, liquidez {item['liquidity'].lower()} ({risk})."
         )
     lines.append(
-        f"Referencia de juros: {profile['risk_free_rate_name']}, cerca de "
-        f"{profile['risk_free_reference_pct']:.2f}% ao ano. Protecao: {profile['deposit_guarantee']}."
+        f"Referência de juros: {profile['risk_free_rate_name']}, cerca de "
+        f"{profile['risk_free_reference_pct']:.2f}% ao ano. Proteção: {profile['deposit_guarantee']}."
     )
     lines.append(profile["wallet_note"])
-    lines.append(
-        "A pagina Renda Passiva do sistema compara essas opcoes e simula o ganho por periodo, "
-        "convertendo para reais pela cotacao atual."
-    )
+    lines.append("Veja a página Renda Passiva para comparar e simular valores.")
     return "\n".join(lines)
 
 
