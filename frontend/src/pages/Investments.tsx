@@ -97,9 +97,8 @@ export function Investments() {
             Renda Passiva em Outras Moedas
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-gray-500 dark:text-gray-400">
-            Onde aplicar em cada moeda com risco zero ou baixo risco e liquidez curta, incluindo
-            equivalentes a CDB e CDI em outras moedas. Os rendimentos são referências históricas
-            e devem ser confirmados na sua corretora ou banco antes de investir.
+            Onde aplicar em cada moeda com risco zero ou baixo risco. Rendimentos são referências
+            históricas: confirme na sua corretora ou banco.
           </p>
         </div>
         <Select
@@ -245,9 +244,7 @@ export function Investments() {
               )}
 
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Estimativa baseada no rendimento de referência do título, sem taxas, sem impostos
-                (IR e IOF) e sem variação cambial. O valor em BRL usa a cotação atual e pode mudar
-                a qualquer momento.
+                Estimativa sem taxas, impostos e variação cambial. O valor em BRL usa a cotação atual.
               </p>
             </CardContent>
           </Card>
@@ -315,21 +312,15 @@ export function Investments() {
             <CardContent>
               <ul className="list-disc space-y-2 pl-5 text-xs text-gray-500 dark:text-gray-400">
                 <li>
-                  Esta página é informativa e não é recomendação de investimento.
+                  Página informativa, não é recomendação de investimento.
                 </li>
                 <li>
-                  Os rendimentos de referência são médias históricas recentes e mudam com os juros
-                  de cada país.
+                  Invista em moeda estrangeira só se você tem exposição àquela moeda: a variação
+                  cambial costuma superar o rendimento do título.
                 </li>
                 <li>
-                  Invista em moeda estrangeira somente se você tem ou pretende ter exposição
-                  àquela moeda. A valorização ou desvalorização cambial costuma superar o rendimento
-                  do título.
-                </li>
-                <li>
-                  Para investir em títulos de outros países normalmente é necessária uma conta em
-                  corretora internacional ou banco local do país. Verifique residência, impostos e
-                  regras de repatriamento antes de aplicar.
+                  Títulos de outros países exigem corretora internacional ou banco local. Verifique
+                  residência, impostos e repatriamento.
                 </li>
               </ul>
             </CardContent>
