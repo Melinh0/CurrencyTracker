@@ -16,7 +16,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
-COPY currency_tracker ./currency_tracker
+COPY backend ./backend
 COPY config ./config
 COPY scripts ./scripts
 
@@ -31,13 +31,13 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 
-CMD ["uvicorn", "currency_tracker.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
+CMD ["uvicorn", "backend.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
 
 FROM base as collector
 
 USER appuser
 
-CMD ["python", "-m", "currency_tracker.collector.scheduler"]
+CMD ["python", "-m", "backend.collector.scheduler"]
 
 FROM base as ml-trainer
 
@@ -45,13 +45,13 @@ RUN pip install --no-cache-dir optuna shap hyperopt
 
 USER appuser
 
-CMD ["python", "-m", "currency_tracker.ml.training.scheduler"]
+CMD ["python", "-m", "backend.ml.training.scheduler"]
 
 FROM base as alerts
 
 USER appuser
 
-CMD ["python", "-m", "currency_tracker.alerts.scheduler"]
+CMD ["python", "-m", "backend.alerts.scheduler"]
 
 FROM base as dashboard
 
@@ -64,7 +64,7 @@ EXPOSE 8501
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -f http://localhost:8501/_stcore/health || exit 1
 
-CMD ["streamlit", "run", "currency_tracker/dashboard/app.py", "--server.port=8501", "--server.address=0.0.0.0"]
+CMD ["streamlit", "run", "backend/dashboard/app.py", "--server.port=8501", "--server.address=0.0.0.0"]
 
 FROM base as dev
 

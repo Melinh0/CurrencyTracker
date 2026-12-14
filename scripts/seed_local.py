@@ -6,8 +6,8 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from currency_tracker.config.settings import get_settings
-from currency_tracker.storage.models import (
+from backend.config.settings import get_settings
+from backend.storage.models import (
     Base,
     Currency,
     DataSource,

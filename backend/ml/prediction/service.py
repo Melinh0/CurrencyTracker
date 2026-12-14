@@ -5,12 +5,12 @@ from typing import List, Dict, Any, Optional
 import structlog
 import pandas as pd
 
-from currency_tracker.ml.models.registry import ModelFactory, ModelConfig, BaseModel
-from currency_tracker.ml.features.engineering import FeatureEngineer, FeatureConfig, create_lagged_dataset
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.storage.models import Prediction
-from currency_tracker.storage.influxdb_client import InfluxDBClient
-from currency_tracker.config.settings import get_settings
+from backend.ml.models.registry import ModelFactory, ModelConfig, BaseModel
+from backend.ml.features.engineering import FeatureEngineer, FeatureConfig, create_lagged_dataset
+from backend.storage.repository import RateRepository
+from backend.storage.models import Prediction
+from backend.storage.influxdb_client import InfluxDBClient
+from backend.config.settings import get_settings
 
 logger = structlog.get_logger()
 

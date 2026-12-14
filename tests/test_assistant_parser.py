@@ -1,4 +1,4 @@
-from currency_tracker.assistant.chat import parse_message, parse_number_pt
+from backend.assistant.chat import parse_message, parse_number_pt
 
 
 class TestParseNumberPt:

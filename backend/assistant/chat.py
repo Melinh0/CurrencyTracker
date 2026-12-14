@@ -6,10 +6,10 @@ from typing import Any, Dict, Optional
 
 import structlog
 
-from currency_tracker.api.routes.predictions import _statistical_forecast
-from currency_tracker.assistant.llm import llm as local_llm
-from currency_tracker.config.settings import get_currency_config, get_settings
-from currency_tracker.storage.repository import RateRepository
+from backend.api.routes.predictions import _statistical_forecast
+from backend.assistant.llm import llm as local_llm
+from backend.config.settings import get_currency_config, get_settings
+from backend.storage.repository import RateRepository
 
 logger = structlog.get_logger()
 
@@ -405,7 +405,7 @@ async def handle_chat(
 
     try:
         if parsed.intent == "investments":
-            from currency_tracker.config.investments import get_profile as get_investment_profile
+            from backend.config.investments import get_profile as get_investment_profile
 
             code = parsed.quote or get_settings().base_currency.upper()
             profile = get_investment_profile(code)

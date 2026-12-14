@@ -16,9 +16,9 @@ from fastapi_cache.backends.redis import RedisBackend
 import redis.asyncio as redis
 import structlog
 
-from currency_tracker.api.routes import rates, predictions, currencies, alerts, health, models, assistant, investments
-from currency_tracker.api.dependencies import close_connections
-from currency_tracker.config.settings import get_settings
+from backend.api.routes import rates, predictions, currencies, alerts, health, models, assistant, investments
+from backend.api.dependencies import close_connections
+from backend.config.settings import get_settings
 
 structlog.configure(
     processors=[
@@ -41,7 +41,7 @@ logger = structlog.get_logger()
 
 
 async def _demo_ticker(interval: int, base: str):
-    from currency_tracker.api.dependencies import get_rate_repo
+    from backend.api.dependencies import get_rate_repo
 
     while True:
         try:
@@ -139,7 +139,7 @@ if __name__ == "__main__":
     import uvicorn
     settings = get_settings()
     uvicorn.run(
-        "currency_tracker.api.main:app",
+        "backend.api.main:app",
         host="0.0.0.0",
         port=8000,
         reload=settings.debug,

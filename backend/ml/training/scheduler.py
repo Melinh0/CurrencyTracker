@@ -5,9 +5,9 @@ from datetime import datetime, timedelta
 from typing import List, Dict
 import structlog
 
-from currency_tracker.ml.training.pipeline import TrainingPipeline, TrainingConfig
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.config.settings import get_settings
+from backend.ml.training.pipeline import TrainingPipeline, TrainingConfig
+from backend.storage.repository import RateRepository
+from backend.config.settings import get_settings
 
 logger = structlog.get_logger()
 

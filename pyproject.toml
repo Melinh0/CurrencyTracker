@@ -75,7 +75,7 @@ ml = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["currency_tracker*"]
+include = ["backend*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -103,8 +103,8 @@ disallow_untyped_defs = true
 ignore_missing_imports = true
 
 [tool.coverage.run]
-source = ["currency_tracker"]
+source = ["backend"]
 omit = ["tests/*", "*/migrations/*"]
 
 [tool.alembic]
-script_location = "currency_tracker/storage/migrations"
+script_location = "backend/storage/migrations"

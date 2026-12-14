@@ -8,12 +8,12 @@ from sqlalchemy.orm import joinedload, aliased
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 import structlog
 
-from currency_tracker.storage.models import (
+from backend.storage.models import (
     Base, Currency, DataSource, ExchangeRate, ModelRegistry,
     Prediction, Alert, AlertHistory, RateTypeEnum
 )
-from currency_tracker.collector.sources import ExchangeRate as CollectorExchangeRate
-from currency_tracker.config.settings import get_settings
+from backend.collector.sources import ExchangeRate as CollectorExchangeRate
+from backend.config.settings import get_settings
 
 logger = structlog.get_logger()
 
@@ -339,7 +339,7 @@ class RateRepository:
             max_ts = max(r.rate_timestamp for r in latest)
             now = max(datetime.utcnow(), max_ts + timedelta(seconds=1))
 
-            from currency_tracker.config.reference_rates import get_reference_rate
+            from backend.config.reference_rates import get_reference_rate
 
             count = 0
             for r in latest:

@@ -159,10 +159,10 @@ POST /api/v1/assistant/simulate   # simulação estruturada { base_currency, quo
 ```bash
 cp .env.example .env
 # edite .env e aponte o banco para SQLite local:
-#   DATABASE_URL=sqlite+aiosqlite:///<caminho>/currency_tracker.db
+#   DATABASE_URL=sqlite+aiosqlite:///<caminho>/backend.db
 pip install -r requirements.txt aiosqlite mlflow-skinny
 PYTHONPATH=. python scripts/seed_local.py            # semeia dados demo (120 dias)
-PYTHONPATH=. python -m uvicorn currency_tracker.api.main:app --host 0.0.0.0 --port 8000
+PYTHONPATH=. python -m uvicorn backend.api.main:app --host 0.0.0.0 --port 8000
 cd frontend && npm install && npm run dev            # http://localhost:4000
 ```
 

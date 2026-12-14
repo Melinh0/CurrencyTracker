@@ -6,10 +6,10 @@ from decimal import Decimal
 from typing import List, Dict
 import structlog
 
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.storage.models import Alert, AlertHistory
-from currency_tracker.storage.influxdb_client import InfluxDBClient
-from currency_tracker.config.settings import get_settings
+from backend.storage.repository import RateRepository
+from backend.storage.models import Alert, AlertHistory
+from backend.storage.influxdb_client import InfluxDBClient
+from backend.config.settings import get_settings
 
 logger = structlog.get_logger()
 

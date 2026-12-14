@@ -3,17 +3,17 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status, BackgroundTasks
 import structlog
 
-from currency_tracker.api.schemas import (
+from backend.api.schemas import (
     PredictionRequest,
     PredictionResponse,
     TrainingRequest,
     TrainingResponse,
     ModelResponse,
 )
-from currency_tracker.ml.prediction.service import prediction_service
-from currency_tracker.ml.training.pipeline import train_currency_model
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.api.dependencies import get_rate_repo
+from backend.ml.prediction.service import prediction_service
+from backend.ml.training.pipeline import train_currency_model
+from backend.storage.repository import RateRepository
+from backend.api.dependencies import get_rate_repo
 
 router = APIRouter(prefix="/predictions", tags=["Predictions"])
 

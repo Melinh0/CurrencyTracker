@@ -45,7 +45,7 @@ dev:
 	@echo "MLflow: http://localhost:5000"
 
 test:
-	pytest -v --cov=currency_tracker --cov-report=term-missing
+	pytest -v --cov=backend --cov-report=term-missing
 
 test-unit:
 	pytest tests/unit -v
@@ -54,14 +54,14 @@ test-integration:
 	pytest tests/integration -v
 
 lint:
-	ruff check currency_tracker tests
+	ruff check backend tests
 
 format:
-	black currency_tracker tests
-	ruff check --fix currency_tracker tests
+	black backend tests
+	ruff check --fix backend tests
 
 typecheck:
-	mypy currency_tracker
+	mypy backend
 
 clean:
 	rm -rf build/ dist/ *.egg-info/
@@ -121,7 +121,7 @@ db-downgrade:
 	docker-compose exec api alembic downgrade -1
 
 db-seed:
-	docker-compose exec api python -m currency_tracker.scripts.seed_db
+	docker-compose exec api python -m backend.scripts.seed_db
 
 db-reset:
 	docker-compose down -v postgres
@@ -132,27 +132,27 @@ db-reset:
 
 
 train:
-	docker-compose exec ml-trainer python -m currency_tracker.ml.training.scheduler --once
+	docker-compose exec ml-trainer python -m backend.ml.training.scheduler --once
 
 train-currency:
 	@read -p "Currency (e.g., USD): " curr; \
-	docker-compose exec ml-trainer python -c "import asyncio; from currency_tracker.ml.training.pipeline import train_currency_model; asyncio.run(train_currency_model('$$curr'))"
+	docker-compose exec ml-trainer python -c "import asyncio; from backend.ml.training.pipeline import train_currency_model; asyncio.run(train_currency_model('$$curr'))"
 
 predict:
-	docker-compose exec api python -m currency_tracker.ml.prediction.service --all
+	docker-compose exec api python -m backend.ml.prediction.service --all
 
 predict-currency:
 	@read -p "Base currency (default BRL): " base; \
 	read -p "Quote currency: " quote; \
 	read -p "Horizon days (default 7): " horizon; \
-	docker-compose exec api python -c "import asyncio; from currency_tracker.ml.prediction.service import prediction_service; asyncio.run(prediction_service.predict('$$base', '$$quote', int('$$horizon') or 7))"
+	docker-compose exec api python -c "import asyncio; from backend.ml.prediction.service import prediction_service; asyncio.run(prediction_service.predict('$$base', '$$quote', int('$$horizon') or 7))"
 
 
 collect-once:
-	docker-compose exec collector python -m currency_tracker.collector.scheduler --once
+	docker-compose exec collector python -m backend.collector.scheduler --once
 
 collect-continuous:
-	docker-compose exec collector python -m currency_tracker.collector.scheduler
+	docker-compose exec collector python -m backend.collector.scheduler
 
 
 prometheus-reload:

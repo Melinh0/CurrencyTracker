@@ -128,7 +128,7 @@ services:
       dockerfile: Dockerfile
       target: api
     container_name: currency-api
-    command: uvicorn currency_tracker.api.main:app --host 0.0.0.0 --port 8000 --workers 4
+    command: uvicorn backend.api.main:app --host 0.0.0.0 --port 8000 --workers 4
     environment:
       - DATABASE_URL=postgresql://currency_user:currency_pass@postgres:5432/currency_tracker
       - INFLUXDB_URL=http://influxdb:8086
@@ -159,7 +159,7 @@ services:
         reservations:
           memory: 512M
     volumes:
-      - ./currency_tracker:/app/currency_tracker:ro
+      - ./backend:/app/backend:ro
       - ./config:/app/config:ro
 
   collector:
@@ -168,7 +168,7 @@ services:
       dockerfile: Dockerfile
       target: collector
     container_name: currency-collector
-    command: python -m currency_tracker.collector.scheduler
+    command: python -m backend.collector.scheduler
     environment:
       - DATABASE_URL=postgresql://currency_user:currency_pass@postgres:5432/currency_tracker
       - INFLUXDB_URL=http://influxdb:8086
@@ -199,7 +199,7 @@ services:
         reservations:
           memory: 256M
     volumes:
-      - ./currency_tracker:/app/currency_tracker:ro
+      - ./backend:/app/backend:ro
       - ./config:/app/config:ro
 
   ml-trainer:
@@ -208,7 +208,7 @@ services:
       dockerfile: Dockerfile
       target: ml-trainer
     container_name: currency-ml-trainer
-    command: python -m currency_tracker.ml.training.scheduler
+    command: python -m backend.ml.training.scheduler
     environment:
       - DATABASE_URL=postgresql://currency_user:currency_pass@postgres:5432/currency_tracker
       - INFLUXDB_URL=http://influxdb:8086
@@ -236,7 +236,7 @@ services:
         reservations:
           memory: 1G
     volumes:
-      - ./currency_tracker:/app/currency_tracker:ro
+      - ./backend:/app/backend:ro
       - ./config:/app/config:ro
       - ml_models:/app/models
 
@@ -246,7 +246,7 @@ services:
       dockerfile: Dockerfile
       target: alerts
     container_name: currency-alerts
-    command: python -m currency_tracker.alerts.scheduler
+    command: python -m backend.alerts.scheduler
     environment:
       - DATABASE_URL=postgresql://currency_user:currency_pass@postgres:5432/currency_tracker
       - INFLUXDB_URL=http://influxdb:8086
@@ -278,7 +278,7 @@ services:
         reservations:
           memory: 128M
     volumes:
-      - ./currency_tracker:/app/currency_tracker:ro
+      - ./backend:/app/backend:ro
       - ./config:/app/config:ro
 
   frontend:

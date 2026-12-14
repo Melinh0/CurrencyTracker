@@ -3,11 +3,11 @@ from fastapi import APIRouter, Depends
 from datetime import datetime
 from sqlalchemy import text
 
-from currency_tracker.api.schemas import HealthResponse
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.storage.influxdb_client import InfluxDBClient
-from currency_tracker.api.dependencies import get_rate_repo, get_influxdb
-from currency_tracker.config.settings import get_settings
+from backend.api.schemas import HealthResponse
+from backend.storage.repository import RateRepository
+from backend.storage.influxdb_client import InfluxDBClient
+from backend.api.dependencies import get_rate_repo, get_influxdb
+from backend.config.settings import get_settings
 
 router = APIRouter(prefix="/health", tags=["Health"])
 

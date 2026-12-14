@@ -5,8 +5,8 @@ from influxdb_client import InfluxDBClient as InfluxClient, Point, WriteOptions
 from influxdb_client.client.query_api import QueryApi
 import structlog
 
-from currency_tracker.collector.sources import ExchangeRate
-from currency_tracker.config.settings import get_settings
+from backend.collector.sources import ExchangeRate
+from backend.config.settings import get_settings
 
 logger = structlog.get_logger()
 

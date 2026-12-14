@@ -4,10 +4,10 @@ from typing import List, Optional
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 from fastapi_cache.decorator import cache
 
-from currency_tracker.api.schemas import ExchangeRateLatest, RateHistoryQuery, RateStatistics
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.storage.influxdb_client import InfluxDBClient
-from currency_tracker.api.dependencies import get_rate_repo, get_influxdb
+from backend.api.schemas import ExchangeRateLatest, RateHistoryQuery, RateStatistics
+from backend.storage.repository import RateRepository
+from backend.storage.influxdb_client import InfluxDBClient
+from backend.api.dependencies import get_rate_repo, get_influxdb
 
 router = APIRouter(prefix="/rates", tags=["Exchange Rates"])
 

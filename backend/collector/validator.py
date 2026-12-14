@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from collections import defaultdict
 import statistics
 
-from currency_tracker.collector.sources import ExchangeRate, CollectionResult
-from currency_tracker.config.settings import get_currency_config
+from backend.collector.sources import ExchangeRate, CollectionResult
+from backend.config.settings import get_currency_config
 
 
 @dataclass

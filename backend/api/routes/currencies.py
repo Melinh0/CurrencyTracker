@@ -2,10 +2,10 @@
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from currency_tracker.api.schemas import CurrencyResponse, DataSourceResponse
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.api.dependencies import get_rate_repo
-from currency_tracker.config.settings import get_currency_config as load_currency_config
+from backend.api.schemas import CurrencyResponse, DataSourceResponse
+from backend.storage.repository import RateRepository
+from backend.api.dependencies import get_rate_repo
+from backend.config.settings import get_currency_config as load_currency_config
 
 router = APIRouter(prefix="/currencies", tags=["Currencies"])
 

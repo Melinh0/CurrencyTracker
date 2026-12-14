@@ -7,13 +7,13 @@ from decimal import Decimal
 
 from sqlalchemy import delete
 
-from currency_tracker.config.settings import get_settings, get_currency_config
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.storage.models import (
+from backend.config.settings import get_settings, get_currency_config
+from backend.storage.repository import RateRepository
+from backend.storage.models import (
     ExchangeRate, Alert, ModelRegistry, RateTypeEnum,
 )
 
-from currency_tracker.config.reference_rates import REFERENCE_RATES as BASE_RATES
+from backend.config.reference_rates import REFERENCE_RATES as BASE_RATES
 
 VOLATILITY = {
     "USD": 0.006, "EUR": 0.006, "GBP": 0.007, "JPY": 0.007, "RUB": 0.012,

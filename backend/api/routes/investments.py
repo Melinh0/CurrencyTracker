@@ -2,10 +2,10 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from currency_tracker.config.investments import get_profile, list_profiles, simulate
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.api.dependencies import get_rate_repo
-from currency_tracker.api.schemas import ExchangeRateLatest
+from backend.config.investments import get_profile, list_profiles, simulate
+from backend.storage.repository import RateRepository
+from backend.api.dependencies import get_rate_repo
+from backend.api.schemas import ExchangeRateLatest
 
 router = APIRouter(prefix="/investments", tags=["Investments"])
 

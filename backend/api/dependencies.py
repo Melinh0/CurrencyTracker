@@ -2,8 +2,8 @@
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.storage.influxdb_client import InfluxDBClient
+from backend.storage.repository import RateRepository
+from backend.storage.influxdb_client import InfluxDBClient
 
 _rate_repo: RateRepository = None
 _influxdb: InfluxDBClient = None

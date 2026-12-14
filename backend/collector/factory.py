@@ -1,6 +1,6 @@
 
 from typing import Dict, List, Optional, Type
-from currency_tracker.collector.sources import (
+from backend.collector.sources import (
     BaseSource,
     AwesomeAPISource,
     ExchangeRateAPISource,
@@ -9,7 +9,7 @@ from currency_tracker.collector.sources import (
     YahooFinanceSource,
     TwelveDataSource,
 )
-from currency_tracker.config.settings import get_settings, get_currency_config
+from backend.config.settings import get_settings, get_currency_config
 
 
 class SourceFactory:

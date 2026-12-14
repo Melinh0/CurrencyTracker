@@ -6,12 +6,12 @@ from typing import List, Dict, Optional, Callable
 from dataclasses import dataclass, field
 import structlog
 
-from currency_tracker.collector.factory import source_factory
-from currency_tracker.collector.validator import RateValidator, CrossSourceValidator
-from currency_tracker.collector.sources import ExchangeRate, CollectionResult
-from currency_tracker.config.settings import get_settings, get_currency_config
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.storage.influxdb_client import InfluxDBClient
+from backend.collector.factory import source_factory
+from backend.collector.validator import RateValidator, CrossSourceValidator
+from backend.collector.sources import ExchangeRate, CollectionResult
+from backend.config.settings import get_settings, get_currency_config
+from backend.storage.repository import RateRepository
+from backend.storage.influxdb_client import InfluxDBClient
 
 logger = structlog.get_logger()
 

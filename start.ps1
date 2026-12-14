@@ -11,7 +11,7 @@ if (-not (Test-Port 9000)) {
     Write-Host "Iniciando Backend (porta 9000)..." -ForegroundColor Yellow
     $env:TF_CPP_MIN_LOG_LEVEL = "3"
     $env:PYTHONUNBUFFERED = "1"
-    Start-Process -FilePath "python" -ArgumentList "-m","uvicorn","currency_tracker.api.main:app","--host","127.0.0.1","--port","9000" -WorkingDirectory $root -WindowStyle Hidden
+    Start-Process -FilePath "python" -ArgumentList "-m","uvicorn","backend.api.main:app","--host","127.0.0.1","--port","9000" -WorkingDirectory $root -WindowStyle Hidden
 } else {
     Write-Host "Backend ja esta rodando." -ForegroundColor Green
 }

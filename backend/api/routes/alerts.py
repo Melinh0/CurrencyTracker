@@ -3,10 +3,10 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from currency_tracker.api.schemas import AlertBase, AlertResponse
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.storage.models import Alert
-from currency_tracker.api.dependencies import get_rate_repo
+from backend.api.schemas import AlertBase, AlertResponse
+from backend.storage.repository import RateRepository
+from backend.storage.models import Alert
+from backend.api.dependencies import get_rate_repo
 
 router = APIRouter(prefix="/alerts", tags=["Alerts"])
 

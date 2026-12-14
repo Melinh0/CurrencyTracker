@@ -4,9 +4,9 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
-from currency_tracker.assistant.chat import build_simulation, handle_chat
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.api.dependencies import get_rate_repo
+from backend.assistant.chat import build_simulation, handle_chat
+from backend.storage.repository import RateRepository
+from backend.api.dependencies import get_rate_repo
 
 router = APIRouter(prefix="/assistant", tags=["Assistant"])
 

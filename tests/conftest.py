@@ -17,8 +17,8 @@ def _seed():
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-    from currency_tracker.config.settings import get_settings
-    from currency_tracker.storage.models import (
+    from backend.config.settings import get_settings
+    from backend.storage.models import (
         Base, Currency, DataSource, ExchangeRate,
     )
 
@@ -64,7 +64,7 @@ def _seed():
 def client():
     _seed()
     from fastapi.testclient import TestClient
-    from currency_tracker.api.main import app
+    from backend.api.main import app
 
     with TestClient(app) as c:
         yield c

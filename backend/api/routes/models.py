@@ -7,9 +7,9 @@ from pydantic import BaseModel as PydanticBaseModel
 import structlog
 import json
 
-from currency_tracker.ml.training.pipeline import train_currency_model
-from currency_tracker.storage.repository import RateRepository
-from currency_tracker.api.dependencies import get_rate_repo
+from backend.ml.training.pipeline import train_currency_model
+from backend.storage.repository import RateRepository
+from backend.api.dependencies import get_rate_repo
 
 router = APIRouter(tags=["Models"])
 
