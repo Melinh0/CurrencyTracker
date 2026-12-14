@@ -79,7 +79,7 @@ export function Alerts() {
         setCurrencyOptions(
           cfg.currencies.map(c => ({
             value: c.code.toUpperCase(),
-            label: `${c.code.toUpperCase()} — ${c.name}`,
+            label: `${c.code.toUpperCase()} · ${c.name}`,
           }))
         )
       })
@@ -352,13 +352,13 @@ export function Alerts() {
                     label="Moeda Base"
                     value={formData.base_currency || 'BRL'}
                     onChange={(value) => handleInputChange('base_currency', value)}
-                    options={currencyOptions.length ? currencyOptions : [{ value: 'BRL', label: 'BRL — Real Brasileiro' }]}
+                    options={currencyOptions.length ? currencyOptions : [{ value: 'BRL', label: 'BRL · Real Brasileiro' }]}
                   />
                   <Select
                     label="Moeda Cotação"
                     value={formData.quote_currency || 'USD'}
                     onChange={(value) => handleInputChange('quote_currency', value)}
-                    options={(currencyOptions.length ? currencyOptions : [{ value: 'USD', label: 'USD — Dólar Americano' }]).filter(o => o.value !== (formData.base_currency || 'BRL'))}
+                    options={(currencyOptions.length ? currencyOptions : [{ value: 'USD', label: 'USD · Dólar Americano' }]).filter(o => o.value !== (formData.base_currency || 'BRL'))}
                   />
                   <Select
                     label="Condição"

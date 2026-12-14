@@ -178,9 +178,9 @@ export function Overview() {
               </p>
             </CardContent>
           </Card>
-          <MiniStat label="Compra (bid)" value={current.bid ? formatCurrency(current.bid, BASE, 4) : '—'} tone="success" />
-          <MiniStat label="Venda (ask)" value={current.ask ? formatCurrency(current.ask, BASE, 4) : '—'} tone="danger" />
-          <MiniStat label="Spread" value={current.spread != null ? formatPercent(current.spread) : '—'} tone="neutral" />
+          <MiniStat label="Compra (bid)" value={current.bid ? formatCurrency(current.bid, BASE, 4) : '-'} tone="success" />
+          <MiniStat label="Venda (ask)" value={current.ask ? formatCurrency(current.ask, BASE, 4) : '-'} tone="danger" />
+          <MiniStat label="Spread" value={current.spread != null ? formatPercent(current.spread) : '-'} tone="neutral" />
         </div>
       )}
 
@@ -309,9 +309,9 @@ export function Overview() {
                         ) : null}
                       </td>
                       <td className="px-3 py-3 text-right font-mono font-medium text-gray-900 dark:text-white">{formatCurrency(r.rate, BASE, r.quote === 'JPY' ? 6 : 4)}</td>
-                      <td className="px-3 py-3 text-right font-mono text-success-600 dark:text-success-400">{r.bid ? formatCurrency(r.bid, BASE, 4) : '—'}</td>
-                      <td className="px-3 py-3 text-right font-mono text-danger-600 dark:text-danger-400">{r.ask ? formatCurrency(r.ask, BASE, 4) : '—'}</td>
-                      <td className="px-3 py-3 text-right text-gray-500 dark:text-gray-400">{r.spread != null ? formatPercent(r.spread) : '—'}</td>
+                      <td className="px-3 py-3 text-right font-mono text-success-600 dark:text-success-400">{r.bid ? formatCurrency(r.bid, BASE, 4) : '-'}</td>
+                      <td className="px-3 py-3 text-right font-mono text-danger-600 dark:text-danger-400">{r.ask ? formatCurrency(r.ask, BASE, 4) : '-'}</td>
+                      <td className="px-3 py-3 text-right text-gray-500 dark:text-gray-400">{r.spread != null ? formatPercent(r.spread) : '-'}</td>
                       <td className="px-3 py-3 text-right text-xs text-gray-400">{formatRelativeTime(r.timestamp)}</td>
                     </tr>
                   )

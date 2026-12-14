@@ -186,9 +186,9 @@ export function Comparison() {
 
   const baseOptions = useMemo(() => {
     const codes = Array.from(currencyMap.keys())
-    if (!codes.length) return [{ value: 'BRL', label: 'BRL — Real Brasileiro' }]
+    if (!codes.length) return [{ value: 'BRL', label: 'BRL · Real Brasileiro' }]
     codes.sort((a, b) => (a === 'BRL' ? -1 : b === 'BRL' ? 1 : a.localeCompare(b)))
-    return codes.map(c => ({ value: c, label: `${c} — ${currencyMap.get(c)?.name || c}` }))
+    return codes.map(c => ({ value: c, label: `${c} · ${currencyMap.get(c)?.name || c}` }))
   }, [currencyMap])
 
   const comparisonData = selectedQuotes
@@ -363,13 +363,13 @@ export function Comparison() {
                         )}
                       </td>
                       <td className="px-4 py-3 font-mono text-gray-900 dark:text-white">{formatCurrency(data.rate, baseCurrency, 4)}</td>
-                      <td className="px-4 py-3 font-mono text-success-600 dark:text-success-400">{bid ? formatCurrency(bid, baseCurrency, 4) : '—'}</td>
-                      <td className="px-4 py-3 font-mono text-danger-600 dark:text-danger-400">{ask ? formatCurrency(ask, baseCurrency, 4) : '—'}</td>
+                      <td className="px-4 py-3 font-mono text-success-600 dark:text-success-400">{bid ? formatCurrency(bid, baseCurrency, 4) : '-'}</td>
+                      <td className="px-4 py-3 font-mono text-danger-600 dark:text-danger-400">{ask ? formatCurrency(ask, baseCurrency, 4) : '-'}</td>
                       <td className="px-4 py-3">
                         {rate?.spread ? (
                           <Badge variant={rate.spread > 1 ? 'warning' : 'success'}>{formatPercent(rate.spread)}</Badge>
                         ) : (
-                          <span className="text-gray-400">—</span>
+                          <span className="text-gray-400">-</span>
                         )}
                       </td>
                       <td className="px-4 py-3">
@@ -390,7 +390,7 @@ export function Comparison() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{rate?.source}</td>
-                      <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{rate ? formatRelativeTime(rate.timestamp) : '—'}</td>
+                      <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{rate ? formatRelativeTime(rate.timestamp) : '-'}</td>
                     </tr>
                   )
                 })}
@@ -402,8 +402,8 @@ export function Comparison() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: 'Melhor Performance', value: comparisonData[0]?.quote || '—', change: comparisonData[0]?.change_pct },
-          { label: 'Pior Performance', value: comparisonData[comparisonData.length - 1]?.quote || '—', change: comparisonData[comparisonData.length - 1]?.change_pct },
+          { label: 'Melhor Performance', value: comparisonData[0]?.quote || '-', change: comparisonData[0]?.change_pct },
+          { label: 'Pior Performance', value: comparisonData[comparisonData.length - 1]?.quote || '-', change: comparisonData[comparisonData.length - 1]?.change_pct },
           { label: 'Moedas Positivas', value: String(comparisonData.filter(d => d.change_pct > 0).length) },
           { label: 'Moedas Negativas', value: String(comparisonData.filter(d => d.change_pct < 0).length) },
         ].map((stat, i) => (

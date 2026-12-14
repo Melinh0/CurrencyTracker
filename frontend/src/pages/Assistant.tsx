@@ -27,7 +27,7 @@ const WELCOME: ChatMessage = {
   text:
     'Olá! 👋 Sou o assistente de previsões do CurrencyTracker.\n' +
     'Você pode me pedir para simular a compra de um valor em uma moeda (ex.: dólar, euro) e eu mostro ' +
-    'se ela tende a valorizar ou desvalorizar nos próximos dias — com gráfico e intervalo de confiança. ' +
+    'se ela tende a valorizar ou desvalorizar nos próximos dias, com gráfico e intervalo de confiança. ' +
     'Depois é só usar os filtros de dias no card para mudar o horizonte. O que você quer simular?',
   suggestions: DEFAULT_SUGGESTIONS,
 }

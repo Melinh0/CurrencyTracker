@@ -149,6 +149,12 @@ _PREDICT_RE = re.compile(
 )
 _GREETING_RE = re.compile(r"\b(oi|ol[aá]|e a[ií]|bom dia|boa tarde|boa noite|hey)\b")
 _HELP_RE = re.compile(r"\b(ajuda|help|como funciona|o que voc[eê] faz|comandos|menu)\b")
+_INVEST_QUESTION_RE = re.compile(
+    r"(renda passiva|rendimento|rendimentos|render|rende[rn]?|cdb|cdi|tesouro|"
+    r"poupan[cç]a|t-?bill|money ?market|fundo di|formas de invest|"
+    r"investimento\s+(passivo|em|com|de|para)|op[cç][oõ]es de invest|"
+    r"onde invest|como invest|posso (ter|receber|ganhar|aplicar)|existe[m]? .*invest)"
+)
 
 
 def parse_message(message: str, context: Optional[Dict[str, Any]] = None) -> ParsedMessage:
@@ -162,7 +168,9 @@ def parse_message(message: str, context: Optional[Dict[str, Any]] = None) -> Par
     ctx_quote = (context or {}).get("quote")
     ctx_amount = (context or {}).get("amount")
 
-    if _SIMULATE_RE.search(norm) or (amount is not None and quote):
+    if _INVEST_QUESTION_RE.search(norm):
+        intent = "investments"
+    elif _SIMULATE_RE.search(norm) or (amount is not None and quote):
         intent = "simulate"
         if quote is None:
             quote = ctx_quote
@@ -327,11 +335,35 @@ def _simulation_reply(sim: Dict[str, Any]) -> str:
     return (
         f"Simulei a {compra_txt} à taxa atual de {base} {_fmt_num(sim['current_rate'])}/{quote}.\n"
         f"Em {sim['horizon_days']} dia(s) ({date_br}), a previsão é {base} {_fmt_num(f['predicted_rate'])}/{quote}.\n"
-        f"{verdict_txt} — nesse cenário, o investimento valeria {_fmt_brl(f['future_value'])}, "
+        f"{verdict_txt}. Nesse cenário, o investimento valeria {_fmt_brl(f['future_value'])}, "
         f"com resultado de {pnl_txt}.\n"
         f"Intervalo de confiança de {int(sim['confidence_level']*100)}%: entre {_fmt_brl(f['future_value_lower'])} "
         f"e {_fmt_brl(f['future_value_upper'])}. Use os filtros de dias para mudar o horizonte."
     )
+
+
+def _investments_reply(profile: Dict[str, Any]) -> str:
+    lines = [
+        f"Sim, da para receber renda passiva com {profile['currency']} ({profile['currency_name']}). "
+        f"Opcoes com risco zero ou baixo risco:",
+    ]
+    for item in profile["instruments"]:
+        accrual = "rendimento diario" if item["daily_accrual"] else "rendimento no vencimento"
+        risk = "risco zero" if item["risk"] == "zero" else "baixo risco"
+        lines.append(
+            f"• {item['name']}: {item['yield_basis']}, cerca de {item['reference_yield_pct']:.2f}% ao ano, "
+            f"{accrual}, liquidez {item['liquidity'].lower()} ({risk}). {item['notes']}"
+        )
+    lines.append(
+        f"Referencia de juros: {profile['risk_free_rate_name']}, cerca de "
+        f"{profile['risk_free_reference_pct']:.2f}% ao ano. Protecao: {profile['deposit_guarantee']}."
+    )
+    lines.append(profile["wallet_note"])
+    lines.append(
+        "A pagina Renda Passiva do sistema compara essas opcoes e simula o ganho por periodo, "
+        "convertendo para reais pela cotacao atual."
+    )
+    return "\n".join(lines)
 
 
 def _prediction_reply(base: str, quote: str, forecast: Dict[str, Any]) -> str:
@@ -372,6 +404,21 @@ async def handle_chat(
     ]
 
     try:
+        if parsed.intent == "investments":
+            from currency_tracker.config.investments import get_profile as get_investment_profile
+
+            code = parsed.quote or get_settings().base_currency.upper()
+            profile = get_investment_profile(code)
+            return {
+                "reply": _investments_reply(profile),
+                "intent": "investments",
+                "suggestions": [
+                    f"Simular R$ 5.000 em {profile['currency']} para 30 dias",
+                    f"Qual a previsão do {profile['currency']} para 7 dias?",
+                    "Comparar investimentos em euro e dolar",
+                ],
+            }
+
         if parsed.intent in ("simulate", "change_horizon"):
             if not parsed.quote:
                 return {

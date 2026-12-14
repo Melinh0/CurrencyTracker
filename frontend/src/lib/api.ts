@@ -183,6 +183,80 @@ export type ChatResponse = {
   suggestions: string[]
 }
 
+export type RiskLevel = 'zero' | 'baixo'
+
+export type PassiveInstrument = {
+  id: string
+  name: string
+  issuer: string
+  risk: RiskLevel
+  yield_basis: string
+  reference_yield_pct: number
+  liquidity: string
+  daily_accrual: boolean
+  minimum: string
+  access: string
+  notes: string
+}
+
+export type CurrencyInvestmentProfile = {
+  currency: string
+  currency_name: string
+  risk_free_rate_name: string
+  risk_free_reference_pct: number
+  deposit_guarantee: string
+  summary: string
+  wallet_note: string
+  instruments: PassiveInstrument[]
+  rate_to_brl?: number | null
+  rate_timestamp?: string | null
+}
+
+export type InvestmentSummary = {
+  currency: string
+  currency_name: string
+  risk_free_rate_name: string
+  risk_free_reference_pct: number
+  instrument_count: number
+}
+
+export type SimulationResult = {
+  final_value: number
+  gain: number
+  effective_pct: number
+  annual_pct: number
+  daily_accrual: number
+  days: number
+  instrument_id: string
+  instrument_name: string
+  final_value_brl?: number | null
+  gain_brl?: number | null
+  currency: string
+}
+
+async function getInvestmentSummaries() {
+  const response = await axiosInstance.get<{ currencies: InvestmentSummary[] }>('investments')
+  return response.data.currencies
+}
+
+async function getInvestmentProfile(currency: string) {
+  const response = await axiosInstance.get<CurrencyInvestmentProfile>(`investments/${currency}`)
+  return response.data
+}
+
+async function simulateInvestment(params: {
+  currency: string
+  instrument_id: string
+  amount: number
+  days: number
+}) {
+  const response = await axiosInstance.get<SimulationResult>(
+    `investments/${params.currency}/simulate`,
+    { params: { instrument_id: params.instrument_id, amount: params.amount, days: params.days } }
+  )
+  return response.data
+}
+
 export type HealthResponse = {
   status: 'healthy' | 'unhealthy'
   version: string
@@ -399,6 +473,9 @@ type ApiClient = {
   healthCheck: typeof healthCheck
   getCurrencyConfig: typeof getCurrencyConfig
   getCurrencies: typeof getCurrencies
+  getInvestmentSummaries: typeof getInvestmentSummaries
+  getInvestmentProfile: typeof getInvestmentProfile
+  simulateInvestment: typeof simulateInvestment
 }
 
 export const api: AxiosInstance & ApiClient = Object.assign(axiosInstance, {
@@ -424,6 +501,9 @@ export const api: AxiosInstance & ApiClient = Object.assign(axiosInstance, {
   healthCheck,
   getCurrencyConfig,
   getCurrencies,
+  getInvestmentSummaries,
+  getInvestmentProfile,
+  simulateInvestment,
 })
 
 export const apiClient: ApiClient = {
@@ -449,4 +529,7 @@ export const apiClient: ApiClient = {
   healthCheck,
   getCurrencyConfig,
   getCurrencies,
+  getInvestmentSummaries,
+  getInvestmentProfile,
+  simulateInvestment,
 }
