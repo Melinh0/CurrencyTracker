@@ -268,7 +268,7 @@ async def _statistical_forecast(
 
     end = datetime.utcnow()
     start = end - timedelta(days=365)
-    rates = await repo.get_rates_history(base, quote, start, end, limit=1000)
+    rates = await repo.get_rates_history(base, quote, start, end, limit=100000)
 
     if not rates or len(rates) < 30:
         raise HTTPException(

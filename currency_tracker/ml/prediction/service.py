@@ -59,7 +59,7 @@ class PredictionService:
             quote=quote,
             start_date=start_date,
             end_date=end_date,
-            limit=1000
+            limit=100000
         )
 
         if len(rates) < 30:
