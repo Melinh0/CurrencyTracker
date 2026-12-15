@@ -57,6 +57,10 @@ class TestAssistantRag:
         assert _llm_reply_grounded("Hoje o USD está 5,7861.", "pergunta", ctx)
         assert not _llm_reply_grounded("O dólar bate 1,2165 semana que vem.", "pergunta", ctx)
         assert not _llm_reply_grounded("Sim, o dólar vai disparar semana que vem.", "pergunta", ctx)
+        assert not _llm_reply_grounded(
+            "A tendência projetada pelo modelo é de valorização, então o euro vai subir em 30 dias.",
+            "pergunta", ctx,
+        )
         assert not _llm_reply_grounded("", "pergunta", ctx)
 
     def test_prediction_confidence_band_widens_with_level(self, client):

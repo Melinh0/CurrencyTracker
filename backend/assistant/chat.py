@@ -429,10 +429,6 @@ _NUM_RE = re.compile(r"\d+(?:[.,]\d+)+")
 _FUTURE_CLAIM_RE = re.compile(
     r"\b(vai (subir|cair|disparar|explodir|bater|chegar)|vai bater|vai chegar|bate\s+\d)", re.IGNORECASE
 )
-_SAFE_HEDGE_RE = re.compile(
-    r"(projet|estimativa|tend[êe]ncia|modelo|intervalo|confian[cç]a|não (é|garant)|nao (e|garant)|pode (subir|cair|variar))",
-    re.IGNORECASE,
-)
 
 
 def _llm_reply_grounded(reply: str, message: str, extra_context: str) -> bool:
@@ -442,7 +438,7 @@ def _llm_reply_grounded(reply: str, message: str, extra_context: str) -> bool:
     for n in _NUM_RE.findall(reply):
         if n not in allowed:
             return False
-    if _FUTURE_CLAIM_RE.search(reply) and not _SAFE_HEDGE_RE.search(reply):
+    if _FUTURE_CLAIM_RE.search(reply):
         return False
     return True
 
