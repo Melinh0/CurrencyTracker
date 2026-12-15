@@ -8,6 +8,7 @@ import structlog
 
 from backend.api.routes.predictions import _statistical_forecast
 from backend.assistant.llm import llm as local_llm
+from backend.assistant.rag import get_rag
 from backend.config.settings import get_currency_config, get_settings
 from backend.storage.repository import RateRepository
 
@@ -380,8 +381,40 @@ _HELP_TEXT = (
     "• \"Comprei R$ 1.000 em dólar. Vai valorizar em 7 dias?\"\n"
     "• \"Simule 500 euros e veja se desvaloriza em 30 dias\"\n"
     "• \"Previsão do euro para os próximos 14 dias\"\n"
+    "• \"Posso receber renda passiva em euro na Revolut?\"\n"
     "• Depois de uma simulação, diga \"e em 30 dias?\" para mudar o horizonte."
 )
+
+
+async def _live_context(repo: RateRepository, base: str) -> str:
+    lines = []
+    try:
+        total = await repo.count_rates()
+        lines.append(f"Dados armazenados no banco local: {total} cotações coletadas.")
+    except Exception:
+        pass
+    for quote in ("USD", "EUR", "GBP"):
+        try:
+            rate = await repo.get_latest_rate(base, quote)
+            if rate:
+                lines.append(
+                    f"Cotação mais recente de {base}/{quote}: {_fmt_num(float(rate.rate), 4)} "
+                    f"em {rate.rate_timestamp.strftime('%d/%m/%Y %H:%M')}."
+                )
+        except Exception:
+            pass
+    return "\n".join(lines)
+
+
+def _rag_direct_reply(hits: list) -> str:
+    parts = [f"Pelo que consta na base de conhecimento do app ({hits[0]['title']}): {hits[0]['text']}"]
+    for h in hits[1:2]:
+        parts.append(f"Sobre {h['title'].lower()}: {h['text']}")
+    parts.append(
+        "Se quiser, posso simular uma compra em moeda estrangeira ou dar a previsão de hoje. "
+        "É só pedir."
+    )
+    return "\n".join(parts)
 
 
 async def handle_chat(
@@ -478,13 +511,26 @@ async def handle_chat(
             }
 
         if parsed.intent in ("greeting", "help", "fallback"):
-            llm_reply = await local_llm.complete(message)
+            rag = get_rag()
+            hits = rag.retrieve(message)
+            rag_context = rag.context_for(message)
+            live = await _live_context(repo, base)
+            extra_context = "\n\n".join(part for part in (rag_context, live) if part)
+            llm_reply = await local_llm.complete(message, extra_context=extra_context)
             if llm_reply:
                 return {
                     "reply": llm_reply,
                     "intent": parsed.intent,
                     "suggestions": suggestions,
                     "llm_model": local_llm.model,
+                    "sources": [h["title"] for h in hits],
+                }
+            if parsed.intent == "fallback" and hits and hits[0]["score"] >= rag.min_score * 1.5:
+                return {
+                    "reply": _rag_direct_reply(hits),
+                    "intent": parsed.intent,
+                    "suggestions": suggestions,
+                    "sources": [h["title"] for h in hits],
                 }
 
         if parsed.intent == "greeting":
@@ -500,7 +546,8 @@ async def handle_chat(
             return {"reply": _HELP_TEXT, "intent": "help", "suggestions": suggestions}
 
         return {
-            "reply": "Não entendi direito 🤔 Tente algo como \"comprei R$ 1.000 em dólar e vou vender em 7 dias\" "
+            "reply": "Não entendi direito 🤔 Mas posso ajudar com previsões, simulações e renda passiva. "
+                     "Tente algo como \"comprei R$ 1.000 em dólar e vou vender em 7 dias\" "
                      "ou peça \"ajuda\" para ver exemplos.",
             "intent": "fallback",
             "suggestions": suggestions,
@@ -514,7 +561,9 @@ async def handle_chat(
     except Exception as e:
         logger.exception("assistant chat error", error=str(e))
         return {
-            "reply": "Ocorreu um erro ao processar sua mensagem. Tente novamente.",
+            "reply": "Tive um probleminha para processar agora, mas continuo à disposição 🙂 "
+                     "Peça \"ajuda\" para ver o que posso fazer: previsões, simulações de compra em "
+                     "moeda estrangeira, alertas e renda passiva.",
             "intent": "error",
             "suggestions": suggestions,
         }

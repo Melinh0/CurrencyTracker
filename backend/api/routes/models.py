@@ -22,6 +22,7 @@ class TrainRequestFrontend(PydanticBaseModel):
     model_types: Optional[List[str]] = None
     model_type: Optional[str] = None
     horizon_days: int = 7
+    lookback_days: int = 1095
 
 
 def _serialize_model(m) -> Dict[str, Any]:
@@ -99,7 +100,7 @@ async def train_models(
             base_currency=base,
             model_types=model_types,
             prediction_horizon=request.horizon_days,
-            lookback_days=365,
+            lookback_days=min(max(request.lookback_days, 30), 3650),
             test_size=0.2,
             min_training_samples=60,
         )

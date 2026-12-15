@@ -175,6 +175,21 @@ class Prediction(Base):
         return f"<Prediction(model={self.model_id}, pair={self.base_currency_id}/{self.quote_currency_id}, rate={self.predicted_rate})>"
 
 
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    uuid = Column(UUID(as_uuid=True), default=uuid.uuid4, unique=True, nullable=False, index=True)
+    session_id = Column(String(64), index=True)
+    role = Column(String(20), nullable=False)
+    content = Column(Text, nullable=False)
+    intent = Column(String(40))
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+    def __repr__(self):
+        return f"<ChatMessage(role={self.role}, intent={self.intent})>"
+
+
 class Alert(Base):
     __tablename__ = "alerts"
 

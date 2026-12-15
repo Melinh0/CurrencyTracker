@@ -9,16 +9,21 @@ import {
   Legend,
   ResponsiveContainer,
   ReferenceLine,
-  ReferenceArea,
 } from 'recharts'
 import { formatCurrency, formatDate, cn } from '@/lib/utils'
 import { useIsDark, chartTheme } from '@/lib/hooks'
 import type { PredictionResponse } from '@/lib/api'
 
+export interface HistoryPoint {
+  timestamp: string
+  rate: number
+}
+
 interface PredictionChartProps {
   prediction: PredictionResponse
   baseCurrency: string
   currentRate?: number
+  history?: HistoryPoint[]
   height?: number
 }
 
@@ -26,6 +31,7 @@ export function PredictionChart({
   prediction,
   baseCurrency,
   currentRate,
+  history = [],
   height = 400,
 }: PredictionChartProps) {
   const isDark = useIsDark()
@@ -34,19 +40,44 @@ export function PredictionChart({
 
   if (!predictions.length) return null
 
-  const chartData = [...predictions]
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    .map((p) => ({
-      ...p,
-      date: formatDate(p.date, 'dd/MM'),
-      fullDate: formatDate(p.date, 'dd/MM/yyyy'),
+  const histData: any[] = history
+    .slice(-120)
+    .map((h) => ({
+      date: formatDate(h.timestamp, 'dd/MM'),
+      fullDate: formatDate(h.timestamp, 'dd/MM/yyyy HH:mm'),
+      actual: h.rate,
     }))
 
+  const predData = [...predictions]
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    .map((p) => ({
+      date: formatDate(p.date, 'dd/MM'),
+      fullDate: formatDate(p.date, 'dd/MM/yyyy'),
+      predicted_rate: p.predicted_rate,
+      lower_bound: p.lower_bound,
+      upper_bound: p.upper_bound,
+      band: [p.lower_bound, p.upper_bound] as [number, number],
+    }))
+
+  if (currentRate && histData.length) {
+    const last = histData[histData.length - 1]
+    histData[histData.length - 1] = {
+      ...last,
+      predicted_rate: currentRate,
+      lower_bound: currentRate,
+      upper_bound: currentRate,
+      band: [currentRate, currentRate] as [number, number],
+    }
+  }
+
+  const chartData = [...histData, ...predData]
+
   const allValues = [
+    ...chartData.map((d: any) => d.actual),
     ...predictions.map(p => p.predicted_rate),
     ...predictions.map(p => p.upper_bound),
     ...predictions.map(p => p.lower_bound),
-  ]
+  ].filter((v): v is number => typeof v === 'number')
   if (currentRate) allValues.push(currentRate)
 
   const maxRate = Math.max(...allValues)
@@ -86,11 +117,12 @@ export function PredictionChart({
             itemStyle={{ color: theme.tooltipText }}
             formatter={(value: number, name: string) => {
               const labels: Record<string, string> = {
+                actual: 'Histórico',
                 predicted_rate: 'Previsão',
                 upper_bound: 'Limite superior',
                 lower_bound: 'Limite inferior',
               }
-              if (name === 'predicted_rate' || name === 'upper_bound' || name === 'lower_bound') {
+              if (name in labels && typeof value === 'number') {
                 return [formatCurrency(value, baseCurrency, 4), labels[name]]
               }
               return [value, name]
@@ -104,22 +136,45 @@ export function PredictionChart({
 
           <Area
             type="monotone"
+            dataKey="band"
+            stroke="none"
+            fill="#f97316"
+            fillOpacity={0.15}
+            isAnimationActive={false}
+            connectNulls
+          />
+          <Line
+            type="monotone"
             dataKey="upper_bound"
+            name="Limite superior"
             stroke="#f97316"
             strokeWidth={1}
-            fillOpacity={0}
+            strokeDasharray="6 4"
+            dot={false}
             isAnimationActive={false}
+            connectNulls
           />
-          <Area
+          <Line
             type="monotone"
             dataKey="lower_bound"
+            name="Limite inferior"
             stroke="#f97316"
             strokeWidth={1}
-            fillOpacity={0.15}
-            fill="#f97316"
+            strokeDasharray="6 4"
+            dot={false}
             isAnimationActive={false}
+            connectNulls
           />
 
+          <Line
+            type="monotone"
+            dataKey="actual"
+            name="Histórico"
+            stroke="#0ea5e9"
+            strokeWidth={2}
+            dot={false}
+            isAnimationActive={false}
+          />
           <Line
             type="monotone"
             dataKey="predicted_rate"
@@ -129,6 +184,7 @@ export function PredictionChart({
             dot={{ r: 5, strokeWidth: 2, stroke: '#f97316', fill: theme.dotFill }}
             activeDot={{ r: 8, strokeWidth: 2, stroke: '#f97316', fill: theme.dotFill }}
             isAnimationActive={true}
+            connectNulls
           />
 
           {currentRate && (
@@ -138,7 +194,7 @@ export function PredictionChart({
               strokeWidth={1.5}
               strokeDasharray="5 5"
               label={{
-                value: `Atual: ${formatCurrency(currentRate, baseCurrency, 4)}`,
+                value: `Atual: ${formatCurrency(currentRate, baseCurrency, 4)} | IC ${Math.round(confidence_level * 100)}%`,
                 position: 'right',
                 fill: theme.refLine,
                 fontSize: 11,
@@ -146,22 +202,6 @@ export function PredictionChart({
               }}
             />
           )}
-
-          <ReferenceArea
-            x1={chartData[0]?.date}
-            x2={chartData[chartData.length - 1]?.date}
-            y1={chartData[0]?.lower_bound}
-            y2={chartData[0]?.upper_bound}
-            fill="transparent"
-            label={{
-              value: `IC ${Math.round(confidence_level * 100)}%`,
-              position: 'top',
-              fill: '#f97316',
-              fontSize: 11,
-              fontWeight: 500,
-              offset: 10,
-            }}
-          />
         </LineChart>
       </ResponsiveContainer>
     </div>

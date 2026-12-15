@@ -10,7 +10,7 @@ from backend.api.schemas import (
     TrainingResponse,
     ModelResponse,
 )
-from backend.ml.prediction.service import prediction_service
+from backend.ml.prediction.service import prediction_service, z_score_for
 from backend.ml.training.pipeline import train_currency_model
 from backend.storage.repository import RateRepository
 from backend.api.dependencies import get_rate_repo
@@ -286,7 +286,7 @@ async def _statistical_forecast(
     resid = y - fitted
     rmse = float(np.sqrt(np.mean(resid ** 2))) or 1e-9
 
-    z = {0.90: 1.645, 0.95: 1.96, 0.99: 2.576}.get(round(confidence_level, 2), 1.96)
+    z = z_score_for(confidence_level)
 
     last_ts = ts[-1]
     last_x = x[-1]

@@ -131,6 +131,8 @@ export type ModelResponse = {
   train_rmse?: number
   val_mae?: number
   val_rmse?: number
+  test_mae?: number
+  test_rmse?: number
 }
 
 export type SimulationResponse = {
@@ -181,6 +183,7 @@ export type ChatResponse = {
   horizon_options?: number[]
   llm_model?: string | null
   suggestions: string[]
+  sources?: string[]
 }
 
 export type RiskLevel = 'zero' | 'baixo'

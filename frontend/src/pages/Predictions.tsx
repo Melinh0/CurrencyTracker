@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
-import { PredictionChart, PredictionTable, PredictionSummary } from '@/components/charts/PredictionChart'
+import { PredictionChart, PredictionTable, PredictionSummary, type HistoryPoint } from '@/components/charts/PredictionChart'
+import { ModelAccuracyChart } from '@/components/charts/ModelAccuracyChart'
 import { api, type PredictionResponse, type ModelResponse } from '@/lib/api'
 import { useSettings } from '@/lib/settings'
 import { formatDate } from '@/lib/utils'
@@ -32,6 +33,8 @@ export function Predictions() {
   const [rates, setRates] = useState<{ base: string; quote: string; rate: number }[]>([])
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null)
   const [models, setModels] = useState<ModelResponse[]>([])
+  const [history, setHistory] = useState<HistoryPoint[]>([])
+  const [lookback, setLookback] = useState<string>(searchParams.get('lookback') || '1095')
   const [predictLoading, setPredictLoading] = useState(false)
   const [trainLoading, setTrainLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -52,6 +55,15 @@ export function Predictions() {
       console.error('Failed to fetch rates:', err)
     }
   }, [baseCurrency])
+
+  const fetchHistory = useCallback(async () => {
+    try {
+      const data = await api.getRateHistory(baseCurrency, quoteCurrency, Math.max(90, horizon * 3))
+      setHistory(data.map(h => ({ timestamp: h.timestamp, rate: h.rate })))
+    } catch (err) {
+      console.error('Failed to fetch history:', err)
+    }
+  }, [baseCurrency, quoteCurrency, horizon])
 
   const fetchPrediction = useCallback(async () => {
     setPredictLoading(true)
@@ -85,6 +97,7 @@ export function Predictions() {
         base_currency: baseCurrency,
         model_types: ['xgboost', 'lightgbm', 'random_forest'],
         prediction_horizon: horizon,
+        lookback_days: Number(lookback),
       })
       console.log('Treinamento concluído!', result)
       fetchModels()
@@ -99,7 +112,8 @@ export function Predictions() {
   useEffect(() => {
     fetchRates()
     fetchModels()
-  }, [fetchRates, fetchModels])
+    fetchHistory()
+  }, [fetchRates, fetchModels, fetchHistory])
 
   useEffect(() => {
     if (activeTab === 'predict') {
@@ -225,10 +239,11 @@ export function Predictions() {
                 </CardHeader>
                 <CardContent>
                   <PredictionChart
-                    key={`${horizon}-${confidence}-${modelName}-${baseCurrency}-${quoteCurrency}`}
+                    key={`${horizon}-${confidence}-${modelName}-${baseCurrency}-${quoteCurrency}-${history.length}`}
                     prediction={prediction}
                     baseCurrency={baseCurrency}
                     currentRate={currentPair?.rate}
+                    history={history}
                   />
                   <div className="mt-6">
                     <PredictionTable
@@ -322,10 +337,27 @@ export function Predictions() {
                             <span>RMSE Val:</span>
                             <span className="font-mono font-medium">{model.val_rmse?.toFixed(6) || 'N/A'}</span>
                           </div>
+                        <div className="flex items-center gap-1">
+                            <span>MAE Teste:</span>
+                            <span className="font-mono font-medium">{model.test_mae?.toFixed(6) || 'N/A'}</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                            <span>RMSE Teste:</span>
+                            <span className="font-mono font-medium">{model.test_rmse?.toFixed(6) || 'N/A'}</span>
+                        </div>
                         </div>
                       </div>
                     </div>
+                  
                   ))}
+                  {models.some(m => m.val_rmse != null || m.test_rmse != null) && (
+                    <div className="mt-6">
+                      <h4 className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Precisão dos modelos (quanto menor o RMSE, melhor)
+                      </h4>
+                      <ModelAccuracyChart models={models} />
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="py-8 text-center">
@@ -387,12 +419,14 @@ export function Predictions() {
                     Janela de Treino
                   </label>
                   <Select
-                    value="365"
+                    value={lookback}
+                    onChange={setLookback}
                     options={[
                       { value: '180', label: '6 meses' },
                       { value: '365', label: '1 ano' },
                       { value: '730', label: '2 anos' },
                       { value: '1095', label: '3 anos' },
+                      { value: '3650', label: 'Todo o histórico' },
                     ]}
                     className="w-full"
                   />
@@ -432,7 +466,8 @@ export function Predictions() {
               </Button>
 
               <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
-                O treinamento pode levar alguns minutos. Os melhores modelos serão salvos automaticamente.
+                O treinamento usa o histórico salvo no banco local. Quanto mais dados acumulados,
+                mais precisos tendem a ser os modelos. Os melhores modelos serão salvos automaticamente.
               </p>
             </CardContent>
           </Card>

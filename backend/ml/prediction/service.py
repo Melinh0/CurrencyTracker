@@ -1,7 +1,9 @@
 
+import math
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import List, Dict, Any, Optional
+from statistics import NormalDist
+from typing import List, Dict, Any, Optional, Tuple
 import structlog
 import pandas as pd
 
@@ -13,6 +15,35 @@ from backend.storage.influxdb_client import InfluxDBClient
 from backend.config.settings import get_settings
 
 logger = structlog.get_logger()
+
+
+def z_score_for(confidence_level: float) -> float:
+    cl = min(max(float(confidence_level), 0.5), 0.999)
+    return NormalDist().inv_cdf(0.5 + cl / 2.0)
+
+
+def daily_volatility(df: Optional[pd.DataFrame]) -> float:
+    if df is None or len(df) <= 5 or "rate" not in df.columns:
+        return 0.006
+    try:
+        rets = df["rate"].pct_change().dropna()
+        vol = float(rets.std())
+        if not math.isfinite(vol) or vol <= 0:
+            return 0.006
+        return max(vol, 0.002)
+    except Exception:
+        return 0.006
+
+
+def compute_interval(
+    predicted_rate: float,
+    vol: float,
+    day: int,
+    confidence_level: float,
+) -> Tuple[float, float]:
+    z = z_score_for(confidence_level)
+    margin = abs(predicted_rate) * max(vol, 0.002) * math.sqrt(max(day, 1)) * z
+    return predicted_rate - margin, predicted_rate + margin
 
 
 class PredictionService:
@@ -239,7 +270,7 @@ class PredictionService:
         predictions = []
 
         work_df = df.copy() if df is not None else None
-        z_score = {0.90: 1.645, 0.95: 1.96, 0.99: 2.576}.get(round(confidence_level, 2), 1.96)
+        vol = daily_volatility(df)
 
         for day in range(1, horizon_days + 1):
             if work_df is not None:
@@ -251,8 +282,7 @@ class PredictionService:
             pred = model.predict(X_current)
             predicted_rate = float(pred[0]) if len(pred) > 0 else float(pred)
 
-            std_error = 0.02
-            margin = predicted_rate * std_error * z_score
+            lower_bound, upper_bound = compute_interval(predicted_rate, vol, day, confidence_level)
 
             prediction_timestamp = datetime.utcnow() + timedelta(days=day)
 
@@ -260,8 +290,8 @@ class PredictionService:
                 "day": day,
                 "date": prediction_timestamp.date().isoformat(),
                 "predicted_rate": predicted_rate,
-                "lower_bound": predicted_rate - margin,
-                "upper_bound": predicted_rate + margin,
+                "lower_bound": lower_bound,
+                "upper_bound": upper_bound,
                 "confidence_level": confidence_level
             })
 

@@ -10,7 +10,7 @@ import structlog
 
 from backend.storage.models import (
     Base, Currency, DataSource, ExchangeRate, ModelRegistry,
-    Prediction, Alert, AlertHistory, RateTypeEnum
+    Prediction, Alert, AlertHistory, ChatMessage, RateTypeEnum
 )
 from backend.collector.sources import ExchangeRate as CollectorExchangeRate
 from backend.config.settings import get_settings
@@ -468,6 +468,37 @@ class RateRepository:
             result = await session.execute(stmt)
             return list(result.scalars().all())
 
+
+    async def save_chat_message(
+        self,
+        role: str,
+        content: str,
+        intent: Optional[str] = None,
+        session_id: Optional[str] = None,
+    ) -> ChatMessage:
+        async with self.session() as session:
+            msg = ChatMessage(role=role, content=content, intent=intent, session_id=session_id)
+            session.add(msg)
+            await session.flush()
+            return msg
+
+    async def get_chat_messages(self, limit: int = 1000) -> List[ChatMessage]:
+        async with self.session() as session:
+            stmt = select(ChatMessage).order_by(ChatMessage.id).limit(limit)
+            result = await session.execute(stmt)
+            return list(result.scalars().all())
+
+    async def count_chat_messages(self) -> int:
+        async with self.session() as session:
+            stmt = select(func.count(ChatMessage.id))
+            result = await session.execute(stmt)
+            return int(result.scalar_one())
+
+    async def count_rates(self) -> int:
+        async with self.session() as session:
+            stmt = select(func.count(ExchangeRate.id))
+            result = await session.execute(stmt)
+            return int(result.scalar_one())
 
     async def save_prediction(self, prediction: Prediction) -> Prediction:
         async with self.session() as session:
