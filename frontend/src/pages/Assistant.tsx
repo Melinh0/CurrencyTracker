@@ -11,8 +11,6 @@ interface ChatMessage {
   text: string
   simulation?: SimulationResponse
   suggestions?: string[]
-  llmModel?: string
-  sources?: string[]
 }
 
 const DEFAULT_SUGGESTIONS = [
@@ -26,10 +24,8 @@ const WELCOME: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
   text:
-    'Olá! 👋 Sou o assistente de previsões do CurrencyTracker.\n' +
-    'Você pode me pedir para simular a compra de um valor em uma moeda (ex.: dólar, euro) e eu mostro ' +
-    'se ela tende a valorizar ou desvalorizar nos próximos dias, com gráfico e intervalo de confiança. ' +
-    'Depois é só usar os filtros de dias no card para mudar o horizonte. O que você quer simular?',
+    'Olá! 👋 Posso simular um valor em outra moeda e mostrar a tendência em reais, ' +
+    'com gráfico e faixa de confiança. O que você quer simular?',
   suggestions: DEFAULT_SUGGESTIONS,
 }
 
@@ -68,8 +64,6 @@ export function Assistant() {
         text: res.reply,
         simulation: res.simulation,
         suggestions: res.suggestions,
-        llmModel: res.llm_model ?? undefined,
-        sources: res.sources,
       }
       setMessages((prev) => [...prev, assistantMsg])
       if (res.context) setContext(res.context)
@@ -143,8 +137,7 @@ export function Assistant() {
           Assistente de Previsão
         </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Converse comigo para simular a compra de uma moeda e ver se ela vai valorizar ou desvalorizar no futuro.
-          Respostas conversacionais usam um LLM pequeno local (Ollama) quando disponível.
+          Simule valores em outra moeda e veja a projeção em reais.
         </p>
       </div>
 
@@ -172,16 +165,6 @@ export function Assistant() {
               >
                 {msg.text}
               </div>
-              {msg.llmModel && (
-                <p className="mt-1 pl-1 text-[11px] text-gray-400 dark:text-gray-500">
-                  🧠 LLM local: {msg.llmModel}
-                </p>
-              )}
-              {msg.sources && msg.sources.length > 0 && (
-                <p className="mt-0.5 pl-1 text-[11px] text-gray-400 dark:text-gray-500">
-                  📚 Base de conhecimento: {msg.sources.join(' · ')}
-                </p>
-              )}
               {msg.simulation && (
                 <SimulationCard
                   simulation={msg.simulation}

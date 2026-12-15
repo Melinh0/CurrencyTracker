@@ -234,6 +234,10 @@ def _fmt_num(value: float, decimals: int = 4) -> str:
     return s.replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def _fmt_pct(value: float) -> str:
+    return f"{value:+.2f}%".replace(".", ",")
+
+
 async def build_simulation(
     repo: RateRepository,
     base: str,
@@ -333,41 +337,30 @@ def _simulation_reply(sim: Dict[str, Any]) -> str:
         )
 
     verdict_txt = {
-        "valoriza": f"📈 Tendência de VALORIZAÇÃO de {f['pnl_pct']:+.2f}%",
-        "desvaloriza": f"📉 Tendência de DESVALORIZAÇÃO de {f['pnl_pct']:+.2f}%",
-        "estavel": f"➖ Tendência de ESTABILIDADE ({f['pnl_pct']:+.2f}%)",
+        "valoriza": "📈 Tende a valorizar",
+        "desvaloriza": "📉 Tende a desvalorizar",
+        "estavel": "➖ Tende a ficar estável",
     }[f["verdict"]]
 
     date_br = datetime.fromisoformat(f["date"]).strftime("%d/%m/%Y")
-    pnl_txt = f"{_fmt_brl(f['pnl'])} ({f['pnl_pct']:+.2f}%)"
 
     return (
-        f"Simulei a {compra_txt} à taxa atual de {base} {_fmt_num(sim['current_rate'])}/{quote}.\n"
-        f"Em {sim['horizon_days']} dia(s) ({date_br}), a previsão é {base} {_fmt_num(f['predicted_rate'])}/{quote}.\n"
-        f"{verdict_txt}. Nesse cenário, o investimento valeria {_fmt_brl(f['future_value'])}, "
-        f"com resultado de {pnl_txt}.\n"
-        f"Intervalo de confiança de {int(sim['confidence_level']*100)}%: entre {_fmt_brl(f['future_value_lower'])} "
-        f"e {_fmt_brl(f['future_value_upper'])}. Use os filtros de dias para mudar o horizonte."
+        f"Simulação: {compra_txt}, à taxa de {_fmt_num(sim['current_rate'])} {base}/{quote}.\n"
+        f"Em {sim['horizon_days']} dias ({date_br}): {verdict_txt} ({_fmt_pct(f['pnl_pct'])}), "
+        f"valendo {_fmt_brl(f['future_value'])} (resultado de {_fmt_brl(f['pnl'])}).\n"
+        f"Faixa de {int(sim['confidence_level']*100)}%: {_fmt_brl(f['future_value_lower'])} a "
+        f"{_fmt_brl(f['future_value_upper'])}."
     )
 
 
 def _investments_reply(profile: Dict[str, Any]) -> str:
-    lines = [
-        f"Sim, dá para receber renda passiva com {profile['currency']} ({profile['currency_name']}):",
-    ]
+    lines = [f"Opções de renda passiva em {profile['currency']}:"]
     for item in profile["instruments"]:
-        accrual = "rende diariamente" if item["daily_accrual"] else "rende no vencimento"
-        risk = "risco zero" if item["risk"] == "zero" else "baixo risco"
         lines.append(
-            f"• {item['name']}: {item['yield_basis']}, cerca de {item['reference_yield_pct']:.2f}% ao ano, "
-            f"{accrual}, liquidez {item['liquidity'].lower()} ({risk})."
+            f"• {item['name']}: cerca de {item['reference_yield_pct']:.2f}% ao ano, "
+            f"liquidez {item['liquidity'].lower()}."
         )
-    lines.append(
-        f"Referência de juros: {profile['risk_free_rate_name']}, cerca de "
-        f"{profile['risk_free_reference_pct']:.2f}% ao ano. Proteção: {profile['deposit_guarantee']}."
-    )
-    lines.append(profile["wallet_note"])
-    lines.append("Veja a página Renda Passiva para comparar e simular valores.")
+    lines.append("Veja a página Renda Passiva para comparar e simular.")
     return "\n".join(lines)
 
 
@@ -378,19 +371,19 @@ def _prediction_reply(base: str, quote: str, forecast: Dict[str, Any]) -> str:
     direcao = "subir" if pct > 0 else "cair" if pct < 0 else "ficar estável"
     date_br = datetime.fromisoformat(last["date"]).strftime("%d/%m/%Y")
     return (
-        f"Previsão para {base}/{quote} em {forecast['horizon_days']} dia(s): a cotação tende a {direcao} "
-        f"({pct:+.2f}%), chegando a cerca de {base} {_fmt_num(last['predicted_rate'])} em {date_br}. "
-        f"Se quiser, posso simular uma compra: é só dizer algo como \"comprei R$ 1.000 em dólar e vou vender em 30 dias\"."
+        f"Em {forecast['horizon_days']} dias, {base}/{quote} tende a {direcao} ({_fmt_pct(pct)}), "
+        f"chegando a cerca de {_fmt_num(last['predicted_rate'])} em {date_br}. "
+        f"Quer simular um valor nesse cenário?"
     )
 
 
 _HELP_TEXT = (
-    "Posso conversar com a previsão de câmbio 🙂 Experimente:\n"
+    "Posso ajudar com câmbio. Experimente:\n"
     "• \"Comprei R$ 1.000 em dólar. Vai valorizar em 7 dias?\"\n"
-    "• \"Simule 500 euros e veja se desvaloriza em 30 dias\"\n"
-    "• \"Previsão do euro para os próximos 14 dias\"\n"
-    "• \"Posso receber renda passiva em euro na Revolut?\"\n"
-    "• Depois de uma simulação, diga \"e em 30 dias?\" para mudar o horizonte."
+    "• \"Simule 500 euros para 30 dias\"\n"
+    "• \"Previsão do euro para 14 dias\"\n"
+    "• \"Renda passiva em euro\"\n"
+    "Depois de uma simulação, diga \"e em 30 dias?\" para mudar o horizonte."
 )
 
 
@@ -415,13 +408,8 @@ async def _live_context(repo: RateRepository, base: str) -> str:
 
 
 def _rag_direct_reply(hits: list) -> str:
-    parts = [f"Pelo que consta na base de conhecimento do app ({hits[0]['title']}): {hits[0]['text']}"]
-    for h in hits[1:2]:
-        parts.append(f"Sobre {h['title'].lower()}: {h['text']}")
-    parts.append(
-        "Se quiser, posso simular uma compra em moeda estrangeira ou dar a previsão de hoje. "
-        "É só pedir."
-    )
+    parts = [hits[0]["text"]]
+    parts.append("Posso simular um valor ou projetar uma moeda, se quiser.")
     return "\n".join(parts)
 
 
@@ -561,12 +549,10 @@ async def handle_chat(
                 pct = (last["predicted_rate"] / first["predicted_rate"] - 1) * 100
                 date_br = datetime.fromisoformat(last["date"]).strftime("%d/%m/%Y")
                 reply = (
-                    f"Não dá para ter certeza do que vai acontecer com {base}/{quote}, e ninguém pode garantir. "
-                    f"O que o modelo projeta para {horizon} dia(s) é uma variação de {pct:+.2f}%, chegando a cerca de "
-                    f"{base} {_fmt_num(last['predicted_rate'])}/{quote} em {date_br}, com intervalo de confiança de 95% "
-                    f"entre {_fmt_num(last['lower_bound'])} e {_fmt_num(last['upper_bound'])}. "
-                    f"Isso é uma estimativa, não uma garantia. Se quiser, posso simular um valor: "
-                    f"\"Simule R$ 1.000 em {quote.lower()} para {horizon} dias\"."
+                    f"Ninguém pode garantir isso. A projeção para {base}/{quote} em {horizon} dias é de "
+                    f"{pct:+.2f}%, chegando a cerca de {_fmt_num(last['predicted_rate'])} em {date_br}, "
+                    f"com faixa de 95% entre {_fmt_num(last['lower_bound'])} e {_fmt_num(last['upper_bound'])}. "
+                    f"É uma estimativa, não uma certeza."
                 )
                 return {
                     "reply": reply,
@@ -615,9 +601,8 @@ async def handle_chat(
 
         if parsed.intent == "greeting":
             return {
-                "reply": "Olá! 👋 Sou o assistente de previsões do CurrencyTracker. "
-                         "Posso simular a compra de um valor em uma moeda e mostrar se ela tende a valorizar "
-                         "ou desvalorizar nos próximos dias. O que você quer simular?",
+                "reply": "Olá! 👋 Posso simular um valor em outra moeda e mostrar a tendência em reais. "
+                         "O que você quer simular?",
                 "intent": "greeting",
                 "suggestions": suggestions,
             }
@@ -625,12 +610,9 @@ async def handle_chat(
         if parsed.intent == "help":
             return {"reply": _HELP_TEXT, "intent": "help", "suggestions": suggestions}
 
-        short = message if len(message) <= 80 else message[:77] + "..."
         return {
-            "reply": f"Sobre \"{short}\" ainda não tenho uma resposta pronta 🤔 "
-                     "Mas posso ajudar com previsões, simulações de compra em moeda estrangeira "
-                     "e renda passiva. Tente algo como \"comprei R$ 1.000 em dólar e vou vender "
-                     "em 7 dias\" ou peça \"ajuda\" para ver exemplos.",
+            "reply": "Ainda não sei responder essa pergunta. Posso ajudar com cotações, previsões "
+                     "e simulações. Tente: \"Simule R$ 1.000 em dólar para 7 dias\".",
             "intent": "fallback",
             "suggestions": suggestions,
         }
@@ -643,9 +625,8 @@ async def handle_chat(
     except Exception as e:
         logger.exception("assistant chat error", error=str(e))
         return {
-            "reply": "Tive um probleminha para processar agora, mas continuo à disposição 🙂 "
-                     "Peça \"ajuda\" para ver o que posso fazer: previsões, simulações de compra em "
-                     "moeda estrangeira, alertas e renda passiva.",
+            "reply": "Não consegui processar agora. Tente de novo em instantes ou peça \"ajuda\" "
+                     "para ver exemplos do que posso fazer.",
             "intent": "error",
             "suggestions": suggestions,
         }

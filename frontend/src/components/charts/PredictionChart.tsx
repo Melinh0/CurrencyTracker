@@ -330,7 +330,7 @@ export function PredictionSummary({ prediction, currentRate, baseCurrency }: Pre
 
       {changeFromCurrent !== 0 && (
         <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-          <p className="text-sm text-gray-500 dark:text-gray-400">vs Atual (Dia 1)</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Dia 1 vs. hoje</p>
           <p className={cn(
             'mt-1 text-2xl font-bold font-mono',
             changeFromCurrent >= 0 ? 'text-success-600 dark:text-success-400' : 'text-danger-600 dark:text-danger-400'

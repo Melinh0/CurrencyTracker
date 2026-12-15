@@ -255,6 +255,45 @@ class FrontendPredictionRequest(_PydanticBaseModel):
     model_type: Optional[str] = "auto"
 
 
+def series_daily_volatility(y: np.ndarray) -> float:
+    if len(y) >= 6:
+        rets = np.diff(y) / y[:-1]
+        vol = float(np.std(rets))
+        if not np.isfinite(vol) or vol <= 0:
+            vol = 0.006
+    else:
+        vol = 0.006
+    return max(vol, 0.002)
+
+
+def trend_reversion_forecast(y: np.ndarray, horizon_days: int) -> np.ndarray:
+    n = len(y)
+    last_rate = float(y[-1])
+    if n < 10:
+        return np.full(horizon_days, last_rate, dtype=float)
+
+    x = np.arange(n, dtype=float)
+    global_slope, global_intercept = np.polyfit(x, y, 1)
+    trend_now = float(global_intercept + global_slope * (n - 1))
+    deviation = last_rate - trend_now
+
+    short_window = min(30, n)
+    short_slope = float(np.polyfit(np.arange(short_window, dtype=float), y[-short_window:], 1)[0])
+    max_momentum = last_rate * series_daily_volatility(y)
+    momentum = float(np.clip(short_slope, -max_momentum, max_momentum))
+
+    phi_reversion = 0.97
+    phi_momentum = 0.85
+
+    out = []
+    cumulative = 0.0
+    for h in range(1, horizon_days + 1):
+        cumulative += phi_momentum ** h
+        pred = trend_now + global_slope * h + deviation * (phi_reversion ** h) + momentum * cumulative
+        out.append(pred)
+    return np.array(out, dtype=float)
+
+
 async def _statistical_forecast(
     repo: RateRepository,
     base: str,
@@ -267,7 +306,7 @@ async def _statistical_forecast(
     quote = quote.upper()
 
     end = datetime.utcnow()
-    start = end - timedelta(days=365)
+    start = end - timedelta(days=3650)
     rates = await repo.get_rates_history(base, quote, start, end, limit=100000)
 
     if not rates or len(rates) < 30:
@@ -277,26 +316,22 @@ async def _statistical_forecast(
         )
 
     rates = sorted(rates, key=lambda r: r.rate_timestamp)
-    ts = np.array([r.rate_timestamp.timestamp() for r in rates], dtype=float)
-    y = np.array([float(r.rate) for r in rates], dtype=float)
-    x = (ts - ts[0]) / 86400.0
+    daily: Dict[Any, Any] = {}
+    for r in rates:
+        daily[r.rate_timestamp.date()] = r
+    days = sorted(daily)
+    last_rate = float(daily[days[-1]].rate)
+    last_ts = daily[days[-1]].rate_timestamp.timestamp()
+    y = np.array([float(daily[d].rate) for d in days], dtype=float)
 
-    coef = np.polyfit(x, y, 1)
-    fitted = np.polyval(coef, x)
-    resid = y - fitted
-    rmse = float(np.sqrt(np.mean(resid ** 2))) or 1e-9
-
+    vol = series_daily_volatility(y)
+    path = trend_reversion_forecast(y, horizon_days)
     z = z_score_for(confidence_level)
-
-    last_ts = ts[-1]
-    last_x = x[-1]
-    n = len(x)
 
     predictions = []
     for h in range(1, horizon_days + 1):
-        xh = last_x + h
-        pred = float(np.polyval(coef, xh))
-        band = z * rmse * np.sqrt(1.0 + (h / max(n, 1)) * 30.0)
+        pred = float(path[h - 1])
+        band = z * last_rate * vol * np.sqrt(h)
         date = (datetime.utcfromtimestamp(last_ts) + timedelta(days=h)).date().isoformat()
         predictions.append({
             "day": h,
@@ -307,7 +342,7 @@ async def _statistical_forecast(
             "confidence": confidence_level,
         })
 
-    resolved_model = model_type if model_type and model_type != "auto" else "linear_trend"
+    resolved_model = model_type if model_type and model_type != "auto" else "trend_reversion"
 
     return {
         "base": base,
@@ -318,6 +353,8 @@ async def _statistical_forecast(
             "model_type": resolved_model,
             "name": f"{base}{quote}_{resolved_model}",
         },
+        "history_days": len(days),
+        "history_points": len(rates),
         "predictions": predictions,
         "generated_at": datetime.utcnow().isoformat(),
     }
@@ -335,7 +372,11 @@ async def get_prediction_by_path(
     confidence_level: float = Query(default=0.95, ge=0.5, le=0.99),
     repo: RateRepository = Depends(get_rate_repo)
 ):
-    model_name = None if model_type in (None, "auto", "statistical") else model_type
+    if model_type in (None, "auto", "statistical"):
+        return await _statistical_forecast(
+            repo, base, quote, horizon_days, model_type, confidence_level
+        )
+
     try:
         if not prediction_service.repository._session_factory:
             await prediction_service.initialize()
@@ -343,7 +384,7 @@ async def get_prediction_by_path(
             base=base,
             quote=quote,
             horizon_days=horizon_days,
-            model_name=model_name,
+            model_name=model_type,
             confidence_level=confidence_level,
         )
         if "error" not in result and result.get("predictions"):

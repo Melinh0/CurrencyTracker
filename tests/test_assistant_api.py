@@ -21,6 +21,15 @@ class TestHealthAndRates:
         for p in body["predictions"]:
             assert p["lower_bound"] <= p["predicted_rate"] <= p["upper_bound"]
 
+    def test_prediction_follows_recent_series(self, client):
+        rates = client.get("/api/v1/rates/BRL/latest").json()
+        usd = next(r for r in rates if r["quote"] == "USD")
+        body = client.get("/api/v1/predictions/BRL/USD", params={"horizon_days": 14}).json()
+        first = body["predictions"][0]["predicted_rate"]
+        assert abs(first / usd["rate"] - 1) < 0.03
+        widths = [p["upper_bound"] - p["lower_bound"] for p in body["predictions"]]
+        assert widths[-1] > widths[0]
+
 
 class TestSimulate:
     def test_simulate_base_amount(self, client):

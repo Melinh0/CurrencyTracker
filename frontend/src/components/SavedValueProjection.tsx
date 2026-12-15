@@ -110,12 +110,7 @@ export function SavedValueProjection({ base = 'BRL', defaultQuote = 'EUR' }: Sav
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
-          Valor guardado em outra moeda
-          <span className="ml-2 text-sm font-normal text-gray-500 dark:text-gray-400">
-            quanto vale em reais hoje e para onde tende a ir
-          </span>
-        </CardTitle>
+        <CardTitle>Seu valor em reais</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
@@ -143,6 +138,7 @@ export function SavedValueProjection({ base = 'BRL', defaultQuote = 'EUR' }: Sav
         </div>
 
         {error && <p className="text-sm text-danger-600 dark:text-danger-400">{error}</p>}
+        {loading && <p className="text-sm text-gray-500 dark:text-gray-400">Calculando…</p>}
 
         {sim && !loading && (
           <div className="space-y-4">
@@ -180,9 +176,9 @@ export function SavedValueProjection({ base = 'BRL', defaultQuote = 'EUR' }: Sav
             </div>
 
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Intervalo de confiança de 95%: entre {formatCurrency(sim.final.future_value_lower, 'BRL', 2)} e{' '}
-              {formatCurrency(sim.final.future_value_upper, 'BRL', 2)}. Cotação atual de {sim.base}/{sim.quote}:{' '}
-              {formatCurrency(sim.current_rate, 'BRL', 4)}.
+              Faixa de 95%: {formatCurrency(sim.final.future_value_lower, 'BRL', 2)} a{' '}
+              {formatCurrency(sim.final.future_value_upper, 'BRL', 2)} · Cotação:{' '}
+              {formatCurrency(sim.current_rate, 'BRL', 4)}
             </p>
 
             <div className="h-[180px] w-full">
@@ -249,10 +245,9 @@ export function SavedValueProjection({ base = 'BRL', defaultQuote = 'EUR' }: Sav
 
         {!sim && !loading && !error && (
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Informe um valor em outra moeda para ver a projeção em reais.
+            Informe um valor para ver a projeção.
           </p>
         )}
-        {loading && <p className="text-sm text-gray-500 dark:text-gray-400">Calculando projeção…</p>}
       </CardContent>
     </Card>
   )

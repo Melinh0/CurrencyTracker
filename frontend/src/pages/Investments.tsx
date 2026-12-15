@@ -97,8 +97,7 @@ export function Investments() {
             Renda Passiva em Outras Moedas
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-gray-500 dark:text-gray-400">
-            Onde aplicar em cada moeda com risco zero ou baixo risco. Rendimentos são referências
-            históricas: confirme na sua corretora ou banco.
+            Opções de baixo risco em cada moeda. Rendimentos são referências: confirme no seu banco ou corretora.
           </p>
         </div>
         <Select

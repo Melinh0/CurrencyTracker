@@ -107,6 +107,8 @@ export type PredictionResponse = {
   }
   base?: string
   horizon_days: number
+  history_days?: number
+  history_points?: number
 }
 
 export type PredictionRequest = {

@@ -7,7 +7,6 @@ import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
 import { PredictionChart, PredictionTable, PredictionSummary, type HistoryPoint } from '@/components/charts/PredictionChart'
 import { ModelAccuracyChart } from '@/components/charts/ModelAccuracyChart'
-import { SavedValueProjection } from '@/components/SavedValueProjection'
 import { api, type PredictionResponse, type ModelResponse } from '@/lib/api'
 import { useSettings } from '@/lib/settings'
 import { formatDate } from '@/lib/utils'
@@ -21,13 +20,19 @@ const HORIZONS = [
 ]
 
 const MODEL_TYPES = [
-  { value: 'auto', label: 'Auto (Melhor)' },
+  { value: 'auto', label: 'Automático' },
   { value: 'xgboost', label: 'XGBoost' },
   { value: 'lightgbm', label: 'LightGBM' },
   { value: 'random_forest', label: 'Random Forest' },
   { value: 'arima', label: 'ARIMA' },
   { value: 'prophet', label: 'Prophet' },
 ]
+
+const MODEL_LABELS: Record<string, string> = {
+  trend_reversion: 'Tendência do histórico',
+  damped_trend: 'Tendência do histórico',
+  linear_trend: 'Tendência do histórico',
+}
 
 export function Predictions() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -73,7 +78,7 @@ export function Predictions() {
       const result = await api.getPrediction(baseCurrency, quoteCurrency, horizon, modelName, confidence)
       setPrediction(result)
     } catch (err) {
-      setError('Erro ao gerar previsão. Verifique se existe modelo treinado para este par.')
+      setError('Não foi possível gerar a previsão. Tente novamente.')
       console.error(err)
     } finally {
       setPredictLoading(false)
@@ -151,7 +156,7 @@ export function Predictions() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Previsões de Câmbio</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Modelos de Machine Learning para previsão de taxas
+            Projeção da cotação com base no histórico.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -229,13 +234,13 @@ export function Predictions() {
           {prediction && (
             <>
               <PredictionSummary prediction={prediction} currentRate={currentPair?.rate} baseCurrency={baseCurrency} />
-              <SavedValueProjection base={baseCurrency} defaultQuote={quoteCurrency} />
               <Card>
                 <CardHeader>
                   <CardTitle>
                     Previsão {baseCurrency}/{quoteCurrency} - {HORIZONS.find(h => h.value === horizon)?.label}
                     <span className="ml-2 text-sm font-normal text-gray-500 dark:text-gray-400">
-                      Modelo: {prediction.model?.model_type || prediction.base || 'Auto'} | IC {Math.round((prediction.confidence_level || 0.95) * 100)}%
+                      {MODEL_LABELS[prediction.model?.model_type || ''] || prediction.model?.model_type || 'Automático'} · Confiança de {Math.round((prediction.confidence_level || 0.95) * 100)}%
+                      {prediction.history_days ? ` · ${prediction.history_days} dias de histórico` : ''}
                     </span>
                   </CardTitle>
                 </CardHeader>
@@ -439,18 +444,15 @@ export function Predictions() {
                 <h4 className="font-medium text-gray-900 dark:text-white mb-2">Modelos a serem treinados</h4>
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { id: 'xgboost', name: 'XGBoost', desc: 'Gradient Boosting - Rápido e preciso' },
-                    { id: 'lightgbm', name: 'LightGBM', desc: 'Gradient Boosting otimizado' },
-                    { id: 'random_forest', name: 'Random Forest', desc: 'Ensemble de árvores - Robusto' },
-                    { id: 'arima', name: 'ARIMA', desc: 'Modelo estatístico para séries temporais' },
-                    { id: 'prophet', name: 'Prophet', desc: 'Decomposição de tendências e sazonalidade' },
+                    { id: 'xgboost', name: 'XGBoost' },
+                    { id: 'lightgbm', name: 'LightGBM' },
+                    { id: 'random_forest', name: 'Random Forest' },
+                    { id: 'arima', name: 'ARIMA' },
+                    { id: 'prophet', name: 'Prophet' },
                   ].map(model => (
                     <label key={model.id} className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800">
                       <input type="checkbox" className="rounded border-gray-300 text-primary-600" defaultChecked />
-                      <div>
-                        <span className="font-medium">{model.name}</span>
-                        <p className="text-xs text-gray-500">{model.desc}</p>
-                      </div>
+                      <span className="font-medium">{model.name}</span>
                     </label>
                   ))}
                 </div>
@@ -468,8 +470,7 @@ export function Predictions() {
               </Button>
 
               <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
-                O treinamento usa o histórico salvo no banco local. Quanto mais dados acumulados,
-                mais precisos tendem a ser os modelos. Os melhores modelos serão salvos automaticamente.
+                O treino usa o histórico local e salva os melhores modelos automaticamente.
               </p>
             </CardContent>
           </Card>

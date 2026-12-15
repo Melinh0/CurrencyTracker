@@ -125,10 +125,10 @@ export function Overview() {
           <p className="mt-1 flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
             <span className="inline-flex items-center gap-1 text-success-600 dark:text-success-400">
               <Radio className="h-3.5 w-3.5" />
-              ao vivo
+              Ao vivo
             </span>
             <span>·</span>
-            <span>valores em relação ao Real (BRL)</span>
+            <span>Valores em reais (BRL)</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
