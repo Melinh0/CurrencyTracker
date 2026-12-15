@@ -31,6 +31,34 @@ class TestAssistantRag:
         after = client.get("/api/v1/assistant/info").json()["chat_messages"]
         assert after >= before + 2
 
+    def test_chat_claim_is_answered_with_forecast_not_certainty(self, client):
+        r = client.post("/api/v1/assistant/chat", json={
+            "message": "meu amigo disse que o dólar vai disparar semana que vem, é verdade?"
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["intent"] == "claim"
+        assert body["prediction"]
+        low = body["reply"].lower()
+        assert "certeza" in low or "garantir" in low
+        assert not low.startswith("sim,")
+
+    def test_chat_claim_without_currency_uses_usd(self, client):
+        r = client.post("/api/v1/assistant/chat", json={"message": "é verdade que vai subir?"})
+        body = r.json()
+        assert body["intent"] == "claim"
+        assert body["reply"]
+
+    def test_llm_grounded_guard(self):
+        from backend.assistant.chat import _llm_reply_grounded
+
+        ctx = "Cotação mais recente de BRL/USD: 5,7861."
+        assert _llm_reply_grounded("A tendência projetada pelo modelo é de estabilidade.", "pergunta", ctx)
+        assert _llm_reply_grounded("Hoje o USD está 5,7861.", "pergunta", ctx)
+        assert not _llm_reply_grounded("O dólar bate 1,2165 semana que vem.", "pergunta", ctx)
+        assert not _llm_reply_grounded("Sim, o dólar vai disparar semana que vem.", "pergunta", ctx)
+        assert not _llm_reply_grounded("", "pergunta", ctx)
+
     def test_prediction_confidence_band_widens_with_level(self, client):
         r90 = client.get("/api/v1/predictions/BRL/USD", params={"horizon_days": 7, "confidence_level": 0.90})
         r99 = client.get("/api/v1/predictions/BRL/USD", params={"horizon_days": 7, "confidence_level": 0.99})

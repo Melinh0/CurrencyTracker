@@ -49,7 +49,7 @@ async def chat(
     request: ChatRequest,
     repo: RateRepository = Depends(get_rate_repo),
 ):
-    result = await handle_chat(request.message, request.context, repo)
+    result = await handle_chat(request.message, request.context, repo, session_id=request.session_id)
     try:
         await repo.save_chat_message(
             "user", request.message, intent=None, session_id=request.session_id

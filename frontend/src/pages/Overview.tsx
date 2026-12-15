@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
 import { RateChart, RateChangeChart } from '@/components/charts/RateChart'
+import { SavedValueProjection } from '@/components/SavedValueProjection'
 import { api, type ExchangeRateLatest, type RateStatistics, type CurrencyInfo } from '@/lib/api'
 import { useSettings } from '@/lib/settings'
 import { formatCurrency, formatPercent, formatRelativeTime, formatDate, cn } from '@/lib/utils'
@@ -267,6 +268,8 @@ export function Overview() {
           </CardContent>
         </Card>
       </div>
+
+      <SavedValueProjection base={BASE} defaultQuote={quote} />
 
       <Card>
         <CardHeader>

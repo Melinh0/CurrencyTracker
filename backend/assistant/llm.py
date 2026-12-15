@@ -1,6 +1,7 @@
 import os
+import re
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import httpx
 import structlog
@@ -11,20 +12,38 @@ _SYSTEM_TEMPLATE = (
     "Você é o assistente do CurrencyTracker, um aplicativo brasileiro de "
     "monitoramento e previsão de câmbio (moedas em relação ao Real, BRL). "
     "Você roda em um modelo pequeno local via Ollama, com uma base de conhecimento "
-    "(RAG) sobre o próprio aplicativo fornecida no contexto da conversa. "
-    "Responda sempre em português do Brasil, de forma curta, clara e amigável "
-    "(no máximo 4 frases). "
-    "Use os trechos da base de conhecimento quando forem relevantes e nunca "
-    "invente números, cotações ou dados que não estejam no contexto. "
-    "Nunca diga que não pode responder: se não souber algo, diga brevemente que "
-    "seu foco é o CurrencyTracker (cotações, previsões, simulações, alertas e "
-    "renda passiva) e sugira um exemplo de pergunta. "
-    "O usuário pode: simular a compra de um valor em uma moeda (ex.: dólar, euro) "
-    "e ver se ela tende a valorizar ou desvalorizar; pedir a previsão de uma moeda "
-    "para N dias; e criar alertas de cotação na página de Alertas. "
-    "Se a pergunta for sobre previsão ou simulação, oriente o usuário a escrever, "
-    "por exemplo: \"Comprei R$ 1.000 em dólar. Vai valorizar em 7 dias?\"."
+    "(RAG) sobre o próprio aplicativo no contexto da conversa. "
+    "REGRAS OBRIGATÓRIAS: "
+    "1) Responda sempre em português do Brasil, em 1 a 3 frases curtas, respondendo "
+    "diretamente à pergunta do usuário (nunca repita os exemplos de frases). "
+    "2) Use os trechos da base de conhecimento quando forem relevantes; nunca invente "
+    "números, cotações ou fatos. "
+    "3) NUNCA afirme que algo vai acontecer: não diga 'vai subir', 'vai disparar' ou "
+    "'é verdade'. Diga 'a tendência projetada pelo modelo é...' ou 'o intervalo de "
+    "confiança indica...'. Previsões não são garantia. "
+    "4) Se o usuário falar de dinheiro guardado em outra moeda, explique o risco "
+    "cambial e sugira simular a conversão para reais (ex.: 'Simule 100 euros para 30 "
+    "dias'). "
+    "5) Se não souber responder, diga que seu foco é o CurrencyTracker (cotações, "
+    "previsões, simulações, alertas e renda passiva) e sugira uma pergunta concreta. "
+    "Nunca peça desculpas longas nem diga que é um modelo de IA."
 )
+
+_REFUSAL_RE = re.compile(
+    r"(n[ãa]o (posso|consigo)|i can'?t|i'?m unable|as an ai|como modelo de linguagem|"
+    r"desculpe, mas n[ãa]o|sorry)", re.IGNORECASE
+)
+
+
+def _is_degenerate(text: str) -> bool:
+    if not text:
+        return True
+    t = text.strip()
+    if len(t) < 20:
+        return True
+    if _REFUSAL_RE.search(t):
+        return True
+    return False
 
 
 class LocalLLM:
@@ -52,7 +71,12 @@ class LocalLLM:
             logger.info("local llm indisponivel", url=self.url)
         return self._available
 
-    async def complete(self, user_message: str, extra_context: str = "") -> Optional[str]:
+    async def complete(
+        self,
+        user_message: str,
+        extra_context: str = "",
+        history: Optional[List[Dict[str, str]]] = None,
+    ) -> Optional[str]:
         if not self._probe():
             return None
 
@@ -60,14 +84,19 @@ class LocalLLM:
         if extra_context:
             system = f"{system}\n\nContexto atual do sistema:\n{extra_context}"
 
+        messages: List[Dict[str, str]] = [{"role": "system", "content": system}]
+        for item in (history or [])[-10:]:
+            role = item.get("role")
+            content = (item.get("content") or "").strip()
+            if role in ("user", "assistant") and content:
+                messages.append({"role": role, "content": content})
+        messages.append({"role": "user", "content": user_message})
+
         payload: Dict[str, Any] = {
             "model": self.model,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user_message},
-            ],
+            "messages": messages,
             "stream": False,
-            "options": {"temperature": 0.5, "num_predict": 320},
+            "options": {"temperature": 0.25, "top_p": 0.9, "num_predict": 384},
         }
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
@@ -76,6 +105,9 @@ class LocalLLM:
                 logger.warning("local llm erro http", status=resp.status_code, model=self.model)
                 return None
             content = (resp.json().get("message") or {}).get("content", "").strip()
+            if _is_degenerate(content):
+                logger.info("local llm resposta degenerada descartada", model=self.model, preview=content[:80])
+                return None
             return content or None
         except Exception as e:
             logger.warning("local llm falhou", error=str(e), model=self.model)

@@ -150,6 +150,10 @@ _PREDICT_RE = re.compile(
 )
 _GREETING_RE = re.compile(r"\b(oi|ol[aá]|e a[ií]|bom dia|boa tarde|boa noite|hey)\b")
 _HELP_RE = re.compile(r"\b(ajuda|help|como funciona|o que voc[eê] faz|comandos|menu)\b")
+_CLAIM_RE = re.compile(
+    r"(é verdade|eh verdade|sera que|será que|certeza|confirma\w+|"
+    r"vai (subir|cair|disparar|explodir|despencar)|meu amigo disse|algu[eé]m disse|rumor)"
+)
 _INVEST_QUESTION_RE = re.compile(
     r"(renda passiva|rendimento|rendimentos|render|rende[rn]?|cdb|cdi|tesouro|"
     r"poupan[cç]a|t-?bill|money ?market|fundo di|formas de invest|"
@@ -178,6 +182,10 @@ def parse_message(message: str, context: Optional[Dict[str, Any]] = None) -> Par
         if amount is None:
             amount = ctx_amount
             amount_in_quote = bool((context or {}).get("amount_in_quote", False))
+    elif _CLAIM_RE.search(norm):
+        intent = "claim"
+        if quote is None:
+            quote = ctx_quote
     elif _PREDICT_RE.search(norm):
         intent = "predict"
         if quote is None:
@@ -417,10 +425,48 @@ def _rag_direct_reply(hits: list) -> str:
     return "\n".join(parts)
 
 
+_NUM_RE = re.compile(r"\d+(?:[.,]\d+)+")
+_FUTURE_CLAIM_RE = re.compile(
+    r"\b(vai (subir|cair|disparar|explodir|bater|chegar)|vai bater|vai chegar|bate\s+\d)", re.IGNORECASE
+)
+_SAFE_HEDGE_RE = re.compile(
+    r"(projet|estimativa|tend[êe]ncia|modelo|intervalo|confian[cç]a|não (é|garant)|nao (e|garant)|pode (subir|cair|variar))",
+    re.IGNORECASE,
+)
+
+
+def _llm_reply_grounded(reply: str, message: str, extra_context: str) -> bool:
+    if not reply:
+        return False
+    allowed = set(_NUM_RE.findall(message or "")) | set(_NUM_RE.findall(extra_context or ""))
+    for n in _NUM_RE.findall(reply):
+        if n not in allowed:
+            return False
+    if _FUTURE_CLAIM_RE.search(reply) and not _SAFE_HEDGE_RE.search(reply):
+        return False
+    return True
+
+
+async def _load_history(repo: RateRepository, session_id: Optional[str]) -> list:
+    if not session_id:
+        return []
+    try:
+        msgs = await repo.get_session_messages(session_id, limit=12)
+        return [
+            {"role": m.role, "content": m.content}
+            for m in msgs
+            if m.role in ("user", "assistant") and m.content
+        ]
+    except Exception as e:
+        logger.warning("assistant: não foi possível ler histórico da sessão", error=str(e))
+        return []
+
+
 async def handle_chat(
     message: str,
     context: Optional[Dict[str, Any]],
     repo: RateRepository,
+    session_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     settings = get_settings()
     base = settings.base_currency.upper()
@@ -510,14 +556,50 @@ async def handle_chat(
                 ],
             }
 
+        if parsed.intent == "claim":
+            quote = parsed.quote or (context or {}).get("quote") or "USD"
+            horizon = parsed.horizon_days or 7
+            try:
+                forecast = await _statistical_forecast(repo, base, quote, horizon, "auto", 0.95)
+                first, last = forecast["predictions"][0], forecast["predictions"][-1]
+                pct = (last["predicted_rate"] / first["predicted_rate"] - 1) * 100
+                date_br = datetime.fromisoformat(last["date"]).strftime("%d/%m/%Y")
+                reply = (
+                    f"Não dá para ter certeza do que vai acontecer com {base}/{quote}, e ninguém pode garantir. "
+                    f"O que o modelo projeta para {horizon} dia(s) é uma variação de {pct:+.2f}%, chegando a cerca de "
+                    f"{base} {_fmt_num(last['predicted_rate'])}/{quote} em {date_br}, com intervalo de confiança de 95% "
+                    f"entre {_fmt_num(last['lower_bound'])} e {_fmt_num(last['upper_bound'])}. "
+                    f"Isso é uma estimativa, não uma garantia. Se quiser, posso simular um valor: "
+                    f"\"Simule R$ 1.000 em {quote.lower()} para {horizon} dias\"."
+                )
+                return {
+                    "reply": reply,
+                    "intent": "claim",
+                    "prediction": forecast,
+                    "context": {"quote": quote, "base": base},
+                    "suggestions": [
+                        f"Simular R$ 1.000 em {quote} para {horizon} dias",
+                        f"Previsão do {quote} para 30 dias",
+                        "Ajuda",
+                    ],
+                }
+            except Exception as e:
+                return {
+                    "reply": "Não dá para garantir nada sobre o futuro do câmbio: previsões são estimativas "
+                             "com intervalo de confiança, não certezas. Quer ver a projeção atual de alguma moeda?",
+                    "intent": "claim",
+                    "suggestions": ["Previsão do dólar para 7 dias", "Ajuda"],
+                }
+
         if parsed.intent in ("greeting", "help", "fallback"):
             rag = get_rag()
             hits = rag.retrieve(message)
             rag_context = rag.context_for(message)
             live = await _live_context(repo, base)
             extra_context = "\n\n".join(part for part in (rag_context, live) if part)
-            llm_reply = await local_llm.complete(message, extra_context=extra_context)
-            if llm_reply:
+            history = await _load_history(repo, session_id)
+            llm_reply = await local_llm.complete(message, extra_context=extra_context, history=history)
+            if llm_reply and _llm_reply_grounded(llm_reply, message, extra_context):
                 return {
                     "reply": llm_reply,
                     "intent": parsed.intent,
@@ -525,6 +607,8 @@ async def handle_chat(
                     "llm_model": local_llm.model,
                     "sources": [h["title"] for h in hits],
                 }
+            if llm_reply:
+                logger.info("assistant: resposta do LLM descartada (não fundamentada)", preview=llm_reply[:120])
             if parsed.intent == "fallback" and hits and hits[0]["score"] >= rag.min_score * 1.5:
                 return {
                     "reply": _rag_direct_reply(hits),
@@ -545,10 +629,12 @@ async def handle_chat(
         if parsed.intent == "help":
             return {"reply": _HELP_TEXT, "intent": "help", "suggestions": suggestions}
 
+        short = message if len(message) <= 80 else message[:77] + "..."
         return {
-            "reply": "Não entendi direito 🤔 Mas posso ajudar com previsões, simulações e renda passiva. "
-                     "Tente algo como \"comprei R$ 1.000 em dólar e vou vender em 7 dias\" "
-                     "ou peça \"ajuda\" para ver exemplos.",
+            "reply": f"Sobre \"{short}\" ainda não tenho uma resposta pronta 🤔 "
+                     "Mas posso ajudar com previsões, simulações de compra em moeda estrangeira "
+                     "e renda passiva. Tente algo como \"comprei R$ 1.000 em dólar e vou vender "
+                     "em 7 dias\" ou peça \"ajuda\" para ver exemplos.",
             "intent": "fallback",
             "suggestions": suggestions,
         }

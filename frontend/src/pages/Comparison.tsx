@@ -6,6 +6,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
 import { ComparisonChart } from '@/components/charts/RateChart'
+import { SavedValueProjection } from '@/components/SavedValueProjection'
 import { api, type ExchangeRateLatest, type CurrencyInfo } from '@/lib/api'
 import { formatCurrency, formatRelativeTime, cn, formatPercent } from '@/lib/utils'
 
@@ -234,6 +235,8 @@ export function Comparison() {
           </Button>
         </div>
       </div>
+
+      <SavedValueProjection base={baseCurrency} />
 
       {/* Seleção de moedas para comparar */}
       <Card>

@@ -7,6 +7,7 @@ import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
 import { PredictionChart, PredictionTable, PredictionSummary, type HistoryPoint } from '@/components/charts/PredictionChart'
 import { ModelAccuracyChart } from '@/components/charts/ModelAccuracyChart'
+import { SavedValueProjection } from '@/components/SavedValueProjection'
 import { api, type PredictionResponse, type ModelResponse } from '@/lib/api'
 import { useSettings } from '@/lib/settings'
 import { formatDate } from '@/lib/utils'
@@ -228,6 +229,7 @@ export function Predictions() {
           {prediction && (
             <>
               <PredictionSummary prediction={prediction} currentRate={currentPair?.rate} baseCurrency={baseCurrency} />
+              <SavedValueProjection base={baseCurrency} defaultQuote={quoteCurrency} />
               <Card>
                 <CardHeader>
                   <CardTitle>

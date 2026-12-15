@@ -421,8 +421,12 @@ async function getCorrelation(
   return response.data
 }
 
-async function assistantChat(message: string, context?: Record<string, unknown>) {
-  const response = await axiosInstance.post<ChatResponse>('assistant/chat', { message, context })
+async function assistantChat(message: string, context?: Record<string, unknown>, sessionId?: string) {
+  const response = await axiosInstance.post<ChatResponse>('assistant/chat', {
+    message,
+    context,
+    session_id: sessionId,
+  })
   return response.data
 }
 

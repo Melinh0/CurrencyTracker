@@ -12,6 +12,7 @@ interface ChatMessage {
   simulation?: SimulationResponse
   suggestions?: string[]
   llmModel?: string
+  sources?: string[]
 }
 
 const DEFAULT_SUGGESTIONS = [
@@ -40,6 +41,7 @@ export function Assistant() {
   const [simLoadingFor, setSimLoadingFor] = useState<string | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const sessionId = useRef(generateId('sess')).current
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
@@ -59,7 +61,7 @@ export function Assistant() {
     setLoading(true)
 
     try {
-      const res: ChatResponse = await api.assistantChat(message, context)
+      const res: ChatResponse = await api.assistantChat(message, context, sessionId)
       const assistantMsg: ChatMessage = {
         id: generateId('a'),
         role: 'assistant',
@@ -67,6 +69,7 @@ export function Assistant() {
         simulation: res.simulation,
         suggestions: res.suggestions,
         llmModel: res.llm_model ?? undefined,
+        sources: res.sources,
       }
       setMessages((prev) => [...prev, assistantMsg])
       if (res.context) setContext(res.context)
@@ -172,6 +175,11 @@ export function Assistant() {
               {msg.llmModel && (
                 <p className="mt-1 pl-1 text-[11px] text-gray-400 dark:text-gray-500">
                   🧠 LLM local: {msg.llmModel}
+                </p>
+              )}
+              {msg.sources && msg.sources.length > 0 && (
+                <p className="mt-0.5 pl-1 text-[11px] text-gray-400 dark:text-gray-500">
+                  📚 Base de conhecimento: {msg.sources.join(' · ')}
                 </p>
               )}
               {msg.simulation && (

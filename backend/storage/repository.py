@@ -494,6 +494,17 @@ class RateRepository:
             result = await session.execute(stmt)
             return int(result.scalar_one())
 
+    async def get_session_messages(self, session_id: str, limit: int = 12) -> List[ChatMessage]:
+        async with self.session() as session:
+            stmt = (
+                select(ChatMessage)
+                .where(ChatMessage.session_id == session_id)
+                .order_by(ChatMessage.id)
+                .limit(limit)
+            )
+            result = await session.execute(stmt)
+            return list(result.scalars().all())
+
     async def count_rates(self) -> int:
         async with self.session() as session:
             stmt = select(func.count(ExchangeRate.id))
