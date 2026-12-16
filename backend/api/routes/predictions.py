@@ -342,7 +342,7 @@ async def _statistical_forecast(
             "confidence": confidence_level,
         })
 
-    resolved_model = model_type if model_type and model_type != "auto" else "trend_reversion"
+    resolved_model = "trend_reversion"
 
     return {
         "base": base,
@@ -392,9 +392,12 @@ async def get_prediction_by_path(
     except Exception as e:
         logger.warning("Model prediction failed, using statistical fallback", error=str(e))
 
-    return await _statistical_forecast(
-        repo, base, quote, horizon_days, model_type, confidence_level
+    fallback = await _statistical_forecast(
+        repo, base, quote, horizon_days, "auto", confidence_level
     )
+    fallback["requested_model"] = model_type
+    fallback["used_fallback"] = True
+    return fallback
 
 
 def _normalize_model_prediction(result: Dict[str, Any]) -> Dict[str, Any]:

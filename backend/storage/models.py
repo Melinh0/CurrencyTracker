@@ -190,6 +190,22 @@ class ChatMessage(Base):
         return f"<ChatMessage(role={self.role}, intent={self.intent})>"
 
 
+class AssetQuote(Base):
+    __tablename__ = "asset_quotes"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    uuid = Column(UUID(as_uuid=True), default=uuid.uuid4, unique=True, nullable=False, index=True)
+    asset_id = Column(String(40), nullable=False, index=True)
+    currency = Column(String(3), nullable=False, index=True)
+    price = Column(Numeric(precision=18, scale=6), nullable=False)
+    source = Column(String(50), nullable=False, default="stooq")
+    price_timestamp = Column(DateTime, nullable=False, index=True)
+    collected_at = Column(DateTime, default=datetime.utcnow)
+
+    def __repr__(self):
+        return f"<AssetQuote(asset={self.asset_id}, price={self.price})>"
+
+
 class Alert(Base):
     __tablename__ = "alerts"
 

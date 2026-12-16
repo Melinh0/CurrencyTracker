@@ -10,6 +10,7 @@ import pytest
 _TMP_DB = os.path.join(tempfile.mkdtemp(prefix="ct-tests-"), "test.db")
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_TMP_DB}"
 os.environ["DEMO_TICK_INTERVAL_SECONDS"] = "0"
+os.environ["ASSET_TICK_INTERVAL_SECONDS"] = "0"
 os.environ["MLFLOW_DISABLE_AGENT_HINT"] = "1"
 
 

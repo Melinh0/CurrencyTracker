@@ -20,7 +20,7 @@ const HORIZONS = [
 ]
 
 const MODEL_TYPES = [
-  { value: 'auto', label: 'Automático' },
+  { value: 'auto', label: 'Automático (padrão)' },
   { value: 'xgboost', label: 'XGBoost' },
   { value: 'lightgbm', label: 'LightGBM' },
   { value: 'random_forest', label: 'Random Forest' },
@@ -87,12 +87,12 @@ export function Predictions() {
 
   const fetchModels = useCallback(async () => {
     try {
-      const modelsData = await api.getModels()
+      const modelsData = await api.getModels(quoteCurrency)
       setModels(modelsData)
     } catch (err) {
       console.error('Failed to fetch models:', err)
     }
-  }, [])
+  }, [quoteCurrency])
 
   const handleTrain = async () => {
     setTrainLoading(true)
@@ -156,7 +156,7 @@ export function Predictions() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Previsões de Câmbio</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Projeção da cotação com base no histórico.
+            Padrão: tendência do histórico. Escolha outro modelo para comparar.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -226,6 +226,12 @@ export function Predictions() {
       {error && (
         <div className="rounded-lg border border-danger-200 bg-danger-50 p-4 dark:border-danger-800 dark:bg-danger-900/30">
           <p className="text-danger-600 dark:text-danger-400">{error}</p>
+        </div>
+      )}
+
+      {prediction?.used_fallback && (
+        <div className="rounded-lg border border-warning-100 bg-warning-50 p-3 text-sm text-warning-700 dark:border-warning-800 dark:bg-warning-900/30 dark:text-warning-400">
+          Modelo {prediction.requested_model} indisponível para este par. Exibindo o modelo padrão (tendência do histórico).
         </div>
       )}
 

@@ -16,7 +16,7 @@ from fastapi_cache.backends.redis import RedisBackend
 import redis.asyncio as redis
 import structlog
 
-from backend.api.routes import rates, predictions, currencies, alerts, health, models, assistant, investments
+from backend.api.routes import rates, predictions, currencies, alerts, health, models, assistant, investments, opportunities
 from backend.api.dependencies import close_connections
 from backend.config.settings import get_settings
 
@@ -38,6 +38,21 @@ structlog.configure(
 )
 
 logger = structlog.get_logger()
+
+
+async def _asset_ticker(interval: int):
+    from backend.api.dependencies import get_rate_repo
+    from backend.collectors.asset_prices import collect_asset_quotes
+
+    while True:
+        try:
+            repo = await get_rate_repo()
+            await collect_asset_quotes(repo)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.warning("asset ticker failed", error=str(e))
+        await asyncio.sleep(interval)
 
 
 async def _demo_ticker(interval: int, base: str):
@@ -75,14 +90,21 @@ async def lifespan(app: FastAPI):
         demo_task = asyncio.create_task(_demo_ticker(demo_interval, settings.base_currency))
         logger.info("Demo ticker started", base=settings.base_currency, interval=demo_interval)
 
+    asset_interval = int(os.getenv("ASSET_TICK_INTERVAL_SECONDS", "900"))
+    asset_task = None
+    if asset_interval > 0:
+        asset_task = asyncio.create_task(_asset_ticker(asset_interval))
+        logger.info("Asset ticker started", interval=asset_interval)
+
     yield
 
-    if demo_task:
-        demo_task.cancel()
-        try:
-            await demo_task
-        except asyncio.CancelledError:
-            pass
+    for task in (demo_task, asset_task):
+        if task:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
     logger.info("Shutting down CurrencyTracker API")
     await close_connections()
 
@@ -119,6 +141,7 @@ def create_app() -> FastAPI:
     app.include_router(models.router, prefix=api_prefix)
     app.include_router(assistant.router, prefix=api_prefix)
     app.include_router(investments.router, prefix=api_prefix)
+    app.include_router(opportunities.router, prefix=api_prefix)
 
     @app.get("/")
     async def root():

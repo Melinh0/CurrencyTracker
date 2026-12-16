@@ -10,7 +10,7 @@ import structlog
 
 from backend.storage.models import (
     Base, Currency, DataSource, ExchangeRate, ModelRegistry,
-    Prediction, Alert, AlertHistory, ChatMessage, RateTypeEnum
+    Prediction, Alert, AlertHistory, ChatMessage, RateTypeEnum, AssetQuote
 )
 from backend.collector.sources import ExchangeRate as CollectorExchangeRate
 from backend.config.settings import get_settings
@@ -367,6 +367,51 @@ class RateRepository:
 
             await session.flush()
             return count
+
+    async def save_asset_quote(self, quote: AssetQuote) -> AssetQuote:
+        async with self.session() as session:
+            session.add(quote)
+            await session.flush()
+            await session.refresh(quote)
+            return quote
+
+    async def get_latest_asset_quote(self, asset_id: str) -> Optional[AssetQuote]:
+        async with self.session() as session:
+            stmt = (
+                select(AssetQuote)
+                .where(AssetQuote.asset_id == asset_id)
+                .order_by(desc(AssetQuote.price_timestamp))
+                .limit(1)
+            )
+            result = await session.execute(stmt)
+            return result.scalars().first()
+
+    async def get_asset_quote_history(
+        self, asset_id: str, days: int = 90, limit: int = 1000
+    ) -> List[AssetQuote]:
+        async with self.session() as session:
+            start = datetime.utcnow() - timedelta(days=days)
+            stmt = (
+                select(AssetQuote)
+                .where(
+                    and_(
+                        AssetQuote.asset_id == asset_id,
+                        AssetQuote.price_timestamp >= start,
+                    )
+                )
+                .order_by(AssetQuote.price_timestamp)
+                .limit(limit)
+            )
+            result = await session.execute(stmt)
+            return list(result.scalars().all())
+
+    async def count_asset_quotes(self, asset_id: Optional[str] = None) -> int:
+        async with self.session() as session:
+            stmt = select(func.count(AssetQuote.id))
+            if asset_id:
+                stmt = stmt.where(AssetQuote.asset_id == asset_id)
+            result = await session.execute(stmt)
+            return int(result.scalar_one())
 
     async def get_statistics(
         self,

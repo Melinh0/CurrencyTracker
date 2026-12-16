@@ -109,6 +109,40 @@ export type PredictionResponse = {
   horizon_days: number
   history_days?: number
   history_points?: number
+  requested_model?: string
+  used_fallback?: boolean
+}
+
+export type OpportunityItem = {
+  id: string
+  name: string
+  issuer: string
+  kind: string
+  risk: string
+  liquidity: string
+  unit_note: string
+  currency: string
+  unit_price: number | null
+  minimum: number | null
+  yield_pct: number
+  ticker: string | null
+  source: string
+  quotes_collected: number
+  uses_collected_data: boolean
+  projected_value: number
+  projected_profit: number
+  projected_pct: number
+  score: number
+  best?: boolean
+}
+
+export type OpportunitiesResponse = {
+  currency: string
+  horizon_days: number
+  amount: number
+  items: OpportunityItem[]
+  best_id: string | null
+  disclaimer: string
 }
 
 export type PredictionRequest = {
@@ -388,8 +422,17 @@ async function generatePrediction(request: PredictionRequest) {
   return response.data
 }
 
-async function getModels() {
-  const response = await axiosInstance.get<ModelResponse[]>('models')
+async function getModels(quote?: string) {
+  const response = await axiosInstance.get<ModelResponse[]>('models', {
+    params: quote ? { quote } : {},
+  })
+  return response.data
+}
+
+async function getOpportunities(currency: string, horizonDays: number, amount: number) {
+  const response = await axiosInstance.get<OpportunitiesResponse>('opportunities', {
+    params: { currency, horizon_days: horizonDays, amount },
+  })
   return response.data
 }
 
@@ -485,6 +528,7 @@ type ApiClient = {
   getInvestmentSummaries: typeof getInvestmentSummaries
   getInvestmentProfile: typeof getInvestmentProfile
   simulateInvestment: typeof simulateInvestment
+  getOpportunities: typeof getOpportunities
 }
 
 export const api: AxiosInstance & ApiClient = Object.assign(axiosInstance, {
@@ -513,6 +557,7 @@ export const api: AxiosInstance & ApiClient = Object.assign(axiosInstance, {
   getInvestmentSummaries,
   getInvestmentProfile,
   simulateInvestment,
+  getOpportunities,
 })
 
 export const apiClient: ApiClient = {
@@ -541,4 +586,5 @@ export const apiClient: ApiClient = {
   getInvestmentSummaries,
   getInvestmentProfile,
   simulateInvestment,
+  getOpportunities,
 }

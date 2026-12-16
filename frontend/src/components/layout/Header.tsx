@@ -14,6 +14,7 @@ const navigation = [
   { name: 'Correlação', href: '/correlation', icon: 'GitBranch' },
   { name: 'Alertas', href: '/alerts', icon: 'Bell' },
   { name: 'Renda Passiva', href: '/investments', icon: 'PiggyBank' },
+  { name: 'Oportunidades', href: '/opportunities', icon: 'PiggyBank' },
 ]
 
 const CONDITION_LABELS: Record<string, string> = {
