@@ -2,7 +2,6 @@ import pytest
 
 from backend.assistant.rag import get_rag, RAGIndex, _normalize, _tokenize
 
-
 class TestRAGIndex:
     def test_index_builds_with_chunks(self):
         rag = get_rag()

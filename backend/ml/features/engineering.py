@@ -7,7 +7,6 @@ from enum import Enum
 import ta
 from sklearn.preprocessing import StandardScaler, MinMaxScaler, RobustScaler
 
-
 class FeatureType(str, Enum):
     PRICE = "price"
     TECHNICAL = "technical"
@@ -15,7 +14,6 @@ class FeatureType(str, Enum):
     STATISTICAL = "statistical"
     CROSS_CURRENCY = "cross_currency"
     MACRO = "macro"
-
 
 @dataclass
 class FeatureConfig:
@@ -55,7 +53,6 @@ class FeatureConfig:
             self.ema_periods = [5, 10, 20, 50]
         if self.rolling_windows is None:
             self.rolling_windows = [5, 10, 20, 50]
-
 
 class FeatureEngineer:
 
@@ -236,7 +233,6 @@ class FeatureEngineer:
     def get_feature_importance_names(self) -> List[str]:
         return []
 
-
 def create_lagged_dataset(
     df: pd.DataFrame,
     target_col: str,
@@ -253,7 +249,6 @@ def create_lagged_dataset(
     df[f"target_h{horizon}"] = df[target_col].shift(-horizon)
 
     return df.dropna().reset_index(drop=True)
-
 
 def add_external_features(
     df: pd.DataFrame,

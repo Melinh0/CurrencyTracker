@@ -2,7 +2,6 @@ import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-
 class TestOpportunities:
     def test_usd_list_has_best_and_projection(self, client):
         r = client.get("/api/v1/opportunities", params={"currency": "USD", "horizon_days": 30, "amount": 100})

@@ -30,7 +30,6 @@ class TestHealthAndRates:
         widths = [p["upper_bound"] - p["lower_bound"] for p in body["predictions"]]
         assert widths[-1] > widths[0]
 
-
 class TestSimulate:
     def test_simulate_base_amount(self, client):
         r = client.post("/api/v1/assistant/simulate", json={
@@ -77,7 +76,6 @@ class TestSimulate:
             "base_currency": "BRL", "quote_currency": "USD", "amount": 100, "horizon_days": 500,
         })
         assert r.status_code == 422
-
 
 class TestChat:
     def test_chat_simulate(self, client):

@@ -6,14 +6,12 @@ from decimal import Decimal
 from typing import Optional, List, Dict, Any
 from enum import Enum
 
-
 class RateType(str, Enum):
     COMMERCIAL = "commercial"
     TOURISM = "tourism"
     OFFICIAL = "official"
     PARALLEL = "parallel"
     CRYPTO = "crypto"
-
 
 @dataclass
 class ExchangeRate:
@@ -58,7 +56,6 @@ class ExchangeRate:
             "spread": float(self.spread) if self.spread else None,
         }
 
-
 @dataclass
 class CollectionResult:
     success: bool
@@ -71,7 +68,6 @@ class CollectionResult:
     def __post_init__(self):
         if self.timestamp is None:
             self.timestamp = datetime.utcnow()
-
 
 class BaseSource(ABC):
 

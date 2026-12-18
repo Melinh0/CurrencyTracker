@@ -5,7 +5,6 @@ import asyncio
 from backend.storage.repository import RateRepository
 from backend.config.settings import get_currency_config
 
-
 async def seed_database():
     print("🌱 Iniciando seed do banco de dados...")
 
@@ -69,7 +68,6 @@ async def seed_database():
     print("\n✅ Seed concluído com sucesso!")
 
     await repo.close()
-
 
 if __name__ == "__main__":
     asyncio.run(seed_database())

@@ -17,7 +17,6 @@ from backend.config.settings import get_settings
 
 logger = structlog.get_logger()
 
-
 @dataclass
 class TrainingConfig:
     target_currency: str
@@ -39,7 +38,6 @@ class TrainingConfig:
             self.model_types = ["ridge", "random_forest", "xgboost", "lightgbm"]
         if self.feature_config is None:
             self.feature_config = FeatureConfig()
-
 
 class TrainingPipeline:
 
@@ -438,7 +436,6 @@ class TrainingPipeline:
                 "model_path": ensemble_path,
                 "mlflow_run_id": run.info.run_id
             }
-
 
 async def train_currency_model(
     target_currency: str,

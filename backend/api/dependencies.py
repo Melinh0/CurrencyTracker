@@ -10,7 +10,6 @@ _influxdb: InfluxDBClient = None
 
 security = HTTPBearer(auto_error=False)
 
-
 async def get_rate_repo() -> RateRepository:
     global _rate_repo
 
@@ -19,7 +18,6 @@ async def get_rate_repo() -> RateRepository:
         await _rate_repo.initialize()
 
     return _rate_repo
-
 
 async def get_influxdb() -> InfluxDBClient:
     global _influxdb
@@ -33,16 +31,13 @@ async def get_influxdb() -> InfluxDBClient:
 
     return _influxdb
 
-
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security)
 ) -> dict:
     if credentials is None:
         return {"user_id": "anonymous", "roles": ["user"]}
 
-
     return {"user_id": "anonymous", "roles": ["user"]}
-
 
 def require_roles(*required_roles: str):
     async def _require_roles(user: dict = Depends(get_current_user)):
@@ -54,7 +49,6 @@ def require_roles(*required_roles: str):
             )
         return user
     return _require_roles
-
 
 async def close_connections():
     global _rate_repo, _influxdb

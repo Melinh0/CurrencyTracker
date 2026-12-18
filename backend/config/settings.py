@@ -6,7 +6,6 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 import yaml
 
-
 class DatabaseSettings(BaseSettings):
     url: str = Field(default="postgresql://currency_user:currency_pass@localhost:5432/currency_tracker", alias="DATABASE_URL")
     pool_size: int = Field(default=10, alias="DB_POOL_SIZE")
@@ -14,7 +13,6 @@ class DatabaseSettings(BaseSettings):
     echo: bool = Field(default=False, alias="DB_ECHO")
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-
 
 class InfluxDBSettings(BaseSettings):
     url: str = Field(default="http://localhost:8086", alias="INFLUXDB_URL")
@@ -25,13 +23,11 @@ class InfluxDBSettings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-
 class RedisSettings(BaseSettings):
     url: str = Field(default="redis://localhost:6379/0", alias="REDIS_URL")
     ttl_seconds: int = Field(default=60, alias="REDIS_TTL_SECONDS")
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-
 
 class APIKeysSettings(BaseSettings):
     awesome_api_key: str = Field(default="", alias="AWESOME_API_KEY")
@@ -40,7 +36,6 @@ class APIKeysSettings(BaseSettings):
     twelve_data_api_key: str = Field(default="", alias="TWELVE_DATA_API_KEY")
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-
 
 class MLSettings(BaseSettings):
     mlflow_tracking_uri: str = Field(default="http://localhost:5000", alias="MLFLOW_TRACKING_URI")
@@ -51,7 +46,6 @@ class MLSettings(BaseSettings):
     min_training_samples: int = Field(default=100, alias="MIN_TRAINING_SAMPLES")
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-
 
 class AlertSettings(BaseSettings):
     telegram_bot_token: str = Field(default="", alias="TELEGRAM_BOT_TOKEN")
@@ -73,7 +67,6 @@ class AlertSettings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-
 class SchedulerSettings(BaseSettings):
     celery_broker_url: str = Field(default="redis://localhost:6379/1", alias="CELERY_BROKER_URL")
     celery_result_backend: str = Field(default="redis://localhost:6379/2", alias="CELERY_RESULT_BACKEND")
@@ -83,7 +76,6 @@ class SchedulerSettings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-
 class FeatureFlags(BaseSettings):
     enable_ml_predictions: bool = Field(default=True, alias="ENABLE_ML_PREDICTIONS")
     enable_alerts: bool = Field(default=True, alias="ENABLE_ALERTS")
@@ -91,7 +83,6 @@ class FeatureFlags(BaseSettings):
     enable_api_docs: bool = Field(default=True, alias="ENABLE_API_DOCS")
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-
 
 class AppSettings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -129,7 +120,6 @@ class AppSettings(BaseSettings):
     @property
     def tracked_currency_list(self) -> List[str]:
         return [c for c in self.tracked_currencies.split(",") if c and c != self.base_currency]
-
 
 class CurrencyConfig:
 
@@ -187,11 +177,9 @@ class CurrencyConfig:
     def storage_config(self) -> dict:
         return self._config.get("storage", {})
 
-
 @lru_cache()
 def get_settings() -> AppSettings:
     return AppSettings()
-
 
 @lru_cache()
 def get_currency_config() -> CurrencyConfig:

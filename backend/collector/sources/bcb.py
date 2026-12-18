@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 
 from .base import BaseSource, ExchangeRate, CollectionResult, RateType
 
-
 class BCBSource(BaseSource):
 
     SGS_CODES = {

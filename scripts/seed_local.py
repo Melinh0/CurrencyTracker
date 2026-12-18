@@ -18,7 +18,6 @@ from backend.storage.models import (
     AlertHistory,
 )
 
-
 CURRENCIES = [
     ('BRL', 'Real Brasileiro', 'R$', 'major'),
     ('USD', 'Dolar Americano', '$', 'major'),
@@ -34,7 +33,6 @@ SOURCES = [
 ]
 
 CURRENCY_IDS = {}
-
 
 async def seed():
     settings = get_settings()
@@ -100,7 +98,6 @@ async def seed():
         print(f"Seeded {count} exchange rates")
 
     await engine.dispose()
-
 
 if __name__ == '__main__':
     asyncio.run(seed())

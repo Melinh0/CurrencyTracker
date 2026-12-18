@@ -9,7 +9,6 @@ from backend.config.settings import get_currency_config as load_currency_config
 
 router = APIRouter(prefix="/currencies", tags=["Currencies"])
 
-
 @router.get(
     "/",
     response_model=List[CurrencyResponse],
@@ -22,7 +21,6 @@ async def list_currencies(
 ):
     currencies = await repo.get_all_currencies(active_only)
     return [CurrencyResponse.model_validate(c) for c in currencies]
-
 
 @router.get(
     "/{code}",
@@ -44,7 +42,6 @@ async def get_currency(
 
     return CurrencyResponse.model_validate(currency)
 
-
 @router.get(
     "/config/list",
     summary="Get currency configuration",
@@ -59,7 +56,6 @@ async def get_currency_config():
         "validation": config.validation_config,
         "storage": config.storage_config
     }
-
 
 @router.get(
     "/config/{code}",
@@ -78,7 +74,6 @@ async def get_currency_config_by_code(code: str):
 
     return currency
 
-
 @router.get(
     "/sources",
     response_model=List[DataSourceResponse],
@@ -95,7 +90,6 @@ async def list_sources(
         sources = await repo.get_active_sources()
 
     return [DataSourceResponse.model_validate(s) for s in sources]
-
 
 @router.get(
     "/sources/{name}",

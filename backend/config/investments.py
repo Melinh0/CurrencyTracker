@@ -1,4 +1,3 @@
-"""Catálogo de opções de renda passiva por moeda (fonte única)."""
 
 from typing import Any, Dict, List
 
@@ -330,7 +329,6 @@ PROFILES: List[Dict[str, Any]] = [
     BR_PROFILE, USD_PROFILE, EUR_PROFILE, GBP_PROFILE, JPY_PROFILE, CHF_PROFILE,
 ]
 
-
 def list_profiles() -> List[Dict[str, Any]]:
     return [
         {
@@ -343,14 +341,12 @@ def list_profiles() -> List[Dict[str, Any]]:
         for p in PROFILES
     ]
 
-
 def get_profile(currency: str) -> Dict[str, Any]:
     code = (currency or "").upper()
     for profile in PROFILES:
         if profile["currency"] == code:
             return profile
     return BR_PROFILE
-
 
 def simulate(profile: Dict[str, Any], instrument_id: str, amount: float, days: int) -> Dict[str, float]:
     instrument = next(

@@ -1,8 +1,3 @@
-"""Exemplos de treinamento (instruction tuning) do assistente em pt-BR.
-
-Usados pelo scripts/finetune_assistant.py para montar o dataset de fine-tuning
-e como few-shot no Modelfile do Ollama.
-"""
 
 from typing import Any, Dict, List
 

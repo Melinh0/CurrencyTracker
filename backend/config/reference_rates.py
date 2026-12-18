@@ -19,6 +19,5 @@ REFERENCE_RATES: dict[str, float] = {
     "TRY": 0.160,
 }
 
-
 def get_reference_rate(code: str) -> Optional[float]:
     return REFERENCE_RATES.get(code.upper())

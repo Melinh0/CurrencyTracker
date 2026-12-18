@@ -2,7 +2,6 @@ import math
 
 from backend.ml.prediction.service import z_score_for, compute_interval, daily_volatility
 
-
 class TestConfidenceInterval:
     def test_z_score_grows_with_confidence(self):
         z90 = z_score_for(0.90)

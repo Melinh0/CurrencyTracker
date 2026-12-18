@@ -11,7 +11,6 @@ from backend.config.settings import get_settings
 
 logger = structlog.get_logger()
 
-
 class MLTrainingScheduler:
 
     def __init__(
@@ -194,7 +193,6 @@ class MLTrainingScheduler:
 
         return result
 
-
 async def main():
     settings = get_settings()
 
@@ -228,7 +226,6 @@ async def main():
         pass
     finally:
         await scheduler.stop()
-
 
 if __name__ == "__main__":
     asyncio.run(main())

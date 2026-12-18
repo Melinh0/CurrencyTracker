@@ -1,17 +1,3 @@
-"""Monta o dataset de fine-tuning do assistente e gera um modelo Ollama ajustado.
-
-Uso:
-    python scripts/finetune_assistant.py              exporta o dataset e gera o Modelfile
-    python scripts/finetune_assistant.py --apply      também cria o modelo no Ollama (se o CLI existir)
-    python scripts/finetune_assistant.py --lora       tenta fine-tuning LoRA real (requer torch+transformers+peft)
-
-O dataset junta:
-  1. exemplos curados em backend/assistant/finetune_seed.py (pt-BR);
-  2. conversas reais salvas na tabela chat_messages (pares usuário/assistente).
-
-Saída: data/finetune/assistant_dataset.jsonl (formato Alpaca) e data/finetune/Modelfile.
-Depois de --apply, defina LOCAL_LLM_MODEL=currency-assistant no .env para o chat usar o modelo ajustado.
-"""
 
 import argparse
 import asyncio
@@ -42,7 +28,6 @@ SYSTEM_PROMPT = (
     "desvalorizar, pedir a previsão de uma moeda para N dias e criar alertas de cotação."
 )
 
-
 def _load_chat_pairs() -> list:
     from backend.storage.repository import RateRepository
 
@@ -72,7 +57,6 @@ def _load_chat_pairs() -> list:
         print(f"[aviso] não foi possível ler chat_messages do banco: {e}")
         return []
 
-
 def build_dataset() -> list:
     rows = []
     seen = set()
@@ -94,14 +78,12 @@ def build_dataset() -> list:
         rows.append(pair)
     return rows
 
-
 def export_dataset(rows: list) -> str:
     os.makedirs(os.path.dirname(DATASET_PATH), exist_ok=True)
     with open(DATASET_PATH, "w", encoding="utf-8") as f:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
     return DATASET_PATH
-
 
 def write_modelfile(rows: list, adapter: str = None) -> str:
     os.makedirs(os.path.dirname(MODELFILE_PATH), exist_ok=True)
@@ -124,7 +106,6 @@ def write_modelfile(rows: list, adapter: str = None) -> str:
     with open(MODELFILE_PATH, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     return MODELFILE_PATH
-
 
 def try_lora(rows: list) -> bool:
     try:
@@ -170,7 +151,6 @@ def try_lora(rows: list) -> bool:
     print(f"[lora] adapter salvo em {LORA_DIR}")
     return True
 
-
 def apply_ollama(modelfile: str, adapter: str = None) -> bool:
     try:
         subprocess.run(["ollama", "--version"], capture_output=True, check=True)
@@ -188,7 +168,6 @@ def apply_ollama(modelfile: str, adapter: str = None) -> bool:
         return False
     print(f"[ollama] modelo '{OLLAMA_MODEL}' criado. Defina LOCAL_LLM_MODEL={OLLAMA_MODEL} no .env para usar no chat.")
     return True
-
 
 def main():
     parser = argparse.ArgumentParser(description="Fine-tuning do assistente (dataset + Modelfile + Ollama)")
@@ -216,7 +195,6 @@ def main():
         print(f"Depois defina LOCAL_LLM_MODEL={OLLAMA_MODEL} no .env e reinicie o backend.")
 
     print(f"OK às {datetime.now().strftime('%H:%M:%S')}")
-
 
 if __name__ == "__main__":
     main()

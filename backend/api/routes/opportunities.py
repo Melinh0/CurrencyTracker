@@ -14,7 +14,6 @@ logger = structlog.get_logger()
 RISK_PENALTY = {"zero": 0.0, "baixo": 0.05}
 CHEAP_BONUS_LIMIT = 100.0
 
-
 def _observed_daily_return(history: List) -> Optional[float]:
     if len(history) < 10:
         return None
@@ -25,7 +24,6 @@ def _observed_daily_return(history: List) -> Optional[float]:
     n = len(history) - 1
     observed = (last / first) ** (1.0 / n) - 1.0
     return max(min(observed, 0.02), -0.02)
-
 
 async def _evaluate_asset(
     repo: RateRepository,
@@ -74,7 +72,6 @@ async def _evaluate_asset(
         "projected_pct": round(projected_pct, 4),
         "score": round(score, 4),
     }
-
 
 @router.get("", summary="Low-risk cheap investment opportunities by currency")
 async def list_opportunities(

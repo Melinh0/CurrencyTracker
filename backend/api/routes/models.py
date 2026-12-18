@@ -15,7 +15,6 @@ router = APIRouter(tags=["Models"])
 
 logger = structlog.get_logger()
 
-
 class TrainRequestFrontend(PydanticBaseModel):
     base_currency: str = "BRL"
     quote_currency: str
@@ -23,7 +22,6 @@ class TrainRequestFrontend(PydanticBaseModel):
     model_type: Optional[str] = None
     horizon_days: int = 7
     lookback_days: int = 1095
-
 
 def _serialize_model(m) -> Dict[str, Any]:
     def _f(v):
@@ -66,7 +64,6 @@ def _serialize_model(m) -> Dict[str, Any]:
         "accuracy": accuracy,
     }
 
-
 @router.get("/models", summary="List all trained models")
 async def list_models(
     quote: Optional[str] = Query(default=None, description="Filtrar por moeda alvo"),
@@ -74,7 +71,6 @@ async def list_models(
 ):
     models = await repo.get_all_models(quote)
     return [_serialize_model(m) for m in models]
-
 
 @router.post("/models/train", summary="Train models for a currency pair")
 async def train_models(

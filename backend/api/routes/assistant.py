@@ -16,24 +16,22 @@ router = APIRouter(prefix="/assistant", tags=["Assistant"])
 
 logger = structlog.get_logger()
 
-
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000)
     context: Optional[Dict[str, Any]] = None
     session_id: Optional[str] = Field(default=None, max_length=64)
-
 
 class ChatResponse(BaseModel):
     reply: str
     intent: str
     simulation: Optional[Dict[str, Any]] = None
     prediction: Optional[Dict[str, Any]] = None
+    plan: Optional[Dict[str, Any]] = None
     context: Optional[Dict[str, Any]] = None
     horizon_options: Optional[List[int]] = None
     llm_model: Optional[str] = None
     suggestions: List[str] = []
     sources: Optional[List[str]] = None
-
 
 class SimulateRequest(BaseModel):
     base_currency: str = Field(default="BRL", pattern="^[A-Z]{3}$")
@@ -42,7 +40,6 @@ class SimulateRequest(BaseModel):
     amount_in_quote: bool = False
     horizon_days: int = Field(default=7, ge=1, le=90)
     confidence_level: float = Field(default=0.95, ge=0.5, le=0.99)
-
 
 @router.post("/chat", response_model=ChatResponse, summary="Conversar com o assistente de previsões")
 async def chat(
@@ -61,7 +58,6 @@ async def chat(
     except Exception as e:
         logger.warning("assistant: falha ao salvar conversa no banco", error=str(e))
     return ChatResponse(**result)
-
 
 @router.get("/info", summary="Status do assistente (LLM local, RAG e dados de fine-tuning)")
 async def assistant_info(
@@ -85,7 +81,6 @@ async def assistant_info(
         ),
         "finetune_script": "scripts/finetune_assistant.py",
     }
-
 
 @router.post("/simulate", summary="Simular compra de moeda e projetar valorisation/desvalorização")
 async def simulate(

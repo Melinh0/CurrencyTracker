@@ -235,7 +235,7 @@ export function Comparison() {
         </div>
       </div>
 
-      {/* Seleção de moedas para comparar */}
+      {}
       <Card>
         <CardContent>
           <div className="flex flex-wrap items-center gap-2">

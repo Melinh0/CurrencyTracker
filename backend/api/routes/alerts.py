@@ -10,7 +10,6 @@ from backend.api.dependencies import get_rate_repo
 
 router = APIRouter(prefix="/alerts", tags=["Alerts"])
 
-
 def _serialize_alert(a: Alert) -> Dict[str, Any]:
     return {
         "id": a.id,
@@ -34,7 +33,6 @@ def _serialize_alert(a: Alert) -> Dict[str, Any]:
         "notify_webhook": a.notify_webhook,
         "webhook_url": a.webhook_url,
     }
-
 
 @router.post(
     "",
@@ -84,7 +82,6 @@ async def create_alert(
     saved = await repo.get_alert(saved.id)
     return _serialize_alert(saved)
 
-
 @router.get(
     "",
     summary="List alerts",
@@ -100,7 +97,6 @@ async def list_alerts(
 ):
     alerts = await repo.get_all_alerts(active_only)
     return [_serialize_alert(a) for a in alerts]
-
 
 @router.get(
     "/{alert_id}",
@@ -118,7 +114,6 @@ async def get_alert(
             detail=f"Alert {alert_id} not found"
         )
     return _serialize_alert(alert)
-
 
 @router.patch(
     "/{alert_id}",
@@ -159,7 +154,6 @@ async def update_alert(
     updated = await repo.get_alert(alert_id)
     return _serialize_alert(updated)
 
-
 @router.delete(
     "/{alert_id}",
     summary="Delete alert",
@@ -176,7 +170,6 @@ async def delete_alert(
             detail=f"Alert {alert_id} not found"
         )
     return {"status": "deleted", "id": alert_id}
-
 
 @router.patch(
     "/{alert_id}/toggle",
@@ -195,7 +188,6 @@ async def toggle_alert(
         )
     alert = await repo.get_alert(alert_id)
     return _serialize_alert(alert)
-
 
 @router.get(
     "/{alert_id}/history",

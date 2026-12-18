@@ -15,7 +15,6 @@ from backend.storage.influxdb_client import InfluxDBClient
 
 logger = structlog.get_logger()
 
-
 @dataclass
 class CollectionJob:
     name: str
@@ -29,7 +28,6 @@ class CollectionJob:
     run_count: int = 0
     error_count: int = 0
     callback: Optional[Callable] = None
-
 
 class CollectorScheduler:
 
@@ -302,7 +300,6 @@ class CollectorScheduler:
             timestamp=datetime.utcnow()
         )
 
-
 async def main():
     settings = get_settings()
 
@@ -333,7 +330,6 @@ async def main():
         pass
     finally:
         await scheduler.stop()
-
 
 if __name__ == "__main__":
     asyncio.run(main())

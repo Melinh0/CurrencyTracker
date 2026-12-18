@@ -8,7 +8,6 @@ import numpy as np
 
 logger = structlog.get_logger()
 
-
 @dataclass
 class ModelConfig:
     name: str = ""
@@ -22,7 +21,6 @@ class ModelConfig:
     is_active: bool = True
     is_production: bool = False
 
-
 def _regression_metrics(y_true, y_pred) -> Dict[str, float]:
     from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
@@ -34,7 +32,6 @@ def _regression_metrics(y_true, y_pred) -> Dict[str, float]:
         "rmse": float(np.sqrt(mse)),
         "r2": float(r2_score(y_true, y_pred)),
     }
-
 
 class BaseModel:
 
@@ -99,14 +96,11 @@ class BaseModel:
         self.__dict__.update(loaded.__dict__)
         self.is_trained = True
 
-
 class _XGBSklearnLike:
     pass
 
-
 class _LGBMSklearnLike:
     pass
-
 
 class SklearnModel(BaseModel):
 
@@ -143,7 +137,6 @@ class SklearnModel(BaseModel):
             return ElasticNet(**hp)
         return Ridge(**hp)
 
-
 class XGBoostModel(BaseModel, _XGBSklearnLike):
 
     def _build(self):
@@ -160,7 +153,6 @@ class XGBoostModel(BaseModel, _XGBSklearnLike):
         hp.pop("verbosity", None)
         return xgboost.XGBRegressor(**hp)
 
-
 class LightGBMModel(BaseModel, _LGBMSklearnLike):
 
     def _build(self):
@@ -176,7 +168,6 @@ class LightGBMModel(BaseModel, _LGBMSklearnLike):
         hp.setdefault("n_jobs", -1)
         hp.setdefault("verbosity", -1)
         return lightgbm.LGBMRegressor(**hp)
-
 
 class ARIMAModel(BaseModel):
 
@@ -195,24 +186,20 @@ class ARIMAModel(BaseModel):
     def predict(self, X) -> Any:
         return np.asarray(self._estimator.forecast(steps=np.asarray(X).shape[0]), dtype=float)
 
-
 class ProphetModel(BaseModel):
 
     def _build(self):
         return None
-
 
 class PyTorchLSTMWrapper(BaseModel):
 
     def _build(self):
         return None
 
-
 class TensorFlowLSTMWrapper(BaseModel):
 
     def _build(self):
         return None
-
 
 class EnsembleModel(BaseModel):
 
@@ -243,7 +230,6 @@ class EnsembleModel(BaseModel):
         X_arr = np.asarray(X, dtype=float)
         blend = np.column_stack([np.asarray(m.predict(X_arr), dtype=float) for m in self.models])
         return self._estimator.predict(blend)
-
 
 class ModelFactory:
 

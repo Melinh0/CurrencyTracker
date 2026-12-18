@@ -39,7 +39,6 @@ structlog.configure(
 
 logger = structlog.get_logger()
 
-
 async def _asset_ticker(interval: int):
     from backend.api.dependencies import get_rate_repo
     from backend.collectors.asset_prices import collect_asset_quotes
@@ -54,6 +53,19 @@ async def _asset_ticker(interval: int):
             logger.warning("asset ticker failed", error=str(e))
         await asyncio.sleep(interval)
 
+async def _news_crawler(interval: int):
+    from backend.api.dependencies import get_rate_repo
+    from backend.crawlers.news import crawl_investment_news
+
+    while True:
+        try:
+            repo = await get_rate_repo()
+            await crawl_investment_news(repo)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.warning("news crawler failed", error=str(e))
+        await asyncio.sleep(interval)
 
 async def _demo_ticker(interval: int, base: str):
     from backend.api.dependencies import get_rate_repo
@@ -69,7 +81,6 @@ async def _demo_ticker(interval: int, base: str):
             raise
         except Exception as e:
             logger.warning("demo tick failed", error=str(e))
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -96,9 +107,15 @@ async def lifespan(app: FastAPI):
         asset_task = asyncio.create_task(_asset_ticker(asset_interval))
         logger.info("Asset ticker started", interval=asset_interval)
 
+    crawl_interval = int(os.getenv("CRAWL_INTERVAL_SECONDS", "1800"))
+    crawl_task = None
+    if crawl_interval > 0:
+        crawl_task = asyncio.create_task(_news_crawler(crawl_interval))
+        logger.info("News crawler started", interval=crawl_interval)
+
     yield
 
-    for task in (demo_task, asset_task):
+    for task in (demo_task, asset_task, crawl_task):
         if task:
             task.cancel()
             try:
@@ -107,7 +124,6 @@ async def lifespan(app: FastAPI):
                 pass
     logger.info("Shutting down CurrencyTracker API")
     await close_connections()
-
 
 def create_app() -> FastAPI:
     settings = get_settings()
@@ -154,9 +170,7 @@ def create_app() -> FastAPI:
 
     return app
 
-
 app = create_app()
-
 
 if __name__ == "__main__":
     import uvicorn

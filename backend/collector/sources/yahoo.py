@@ -6,7 +6,6 @@ from datetime import datetime
 
 from .base import BaseSource, ExchangeRate, CollectionResult, RateType
 
-
 class YahooFinanceSource(BaseSource):
 
     CURRENCY_MAP = {

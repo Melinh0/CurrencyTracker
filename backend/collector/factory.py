@@ -11,7 +11,6 @@ from backend.collector.sources import (
 )
 from backend.config.settings import get_settings, get_currency_config
 
-
 class SourceFactory:
 
     _source_classes: Dict[str, Type[BaseSource]] = {
@@ -82,6 +81,5 @@ class SourceFactory:
             if hasattr(source, 'close'):
                 await source.close()
         self._instances.clear()
-
 
 source_factory = SourceFactory()

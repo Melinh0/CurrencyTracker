@@ -7,7 +7,6 @@ from datetime import datetime
 
 from .base import BaseSource, ExchangeRate, CollectionResult, RateType
 
-
 class TwelveDataSource(BaseSource):
 
     def __init__(self, api_key: str = "", timeout: float = 30.0):
@@ -99,7 +98,6 @@ class TwelveDataSource(BaseSource):
 
     def parse_response(self, response: Dict[str, Any], base: str, quotes: List[str]) -> List[ExchangeRate]:
         return []
-
 
     async def fetch_time_series(
         self,

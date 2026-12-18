@@ -9,11 +9,9 @@ from backend.api.schemas import ExchangeRateLatest
 
 router = APIRouter(prefix="/investments", tags=["Investments"])
 
-
 @router.get("", summary="List currency investment profiles")
 async def get_investment_currencies():
     return {"currencies": list_profiles()}
-
 
 @router.get("/{currency}", summary="Passive income options for a currency")
 async def get_investment_profile(
@@ -37,7 +35,6 @@ async def get_investment_profile(
     result["rate_to_brl"] = float(rate_row.rate) if rate_row else None
     result["rate_timestamp"] = rate_row.rate_timestamp if rate_row else None
     return result
-
 
 @router.get("/{currency}/simulate", summary="Simulate a passive income instrument")
 async def simulate_investment(

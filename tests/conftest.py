@@ -13,7 +13,6 @@ os.environ["DEMO_TICK_INTERVAL_SECONDS"] = "0"
 os.environ["ASSET_TICK_INTERVAL_SECONDS"] = "0"
 os.environ["MLFLOW_DISABLE_AGENT_HINT"] = "1"
 
-
 def _seed():
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -59,7 +58,6 @@ def _seed():
         await engine.dispose()
 
     asyncio.run(run())
-
 
 @pytest.fixture(scope="session")
 def client():

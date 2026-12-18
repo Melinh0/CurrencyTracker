@@ -8,7 +8,6 @@ import statistics
 from backend.collector.sources import ExchangeRate, CollectionResult
 from backend.config.settings import get_currency_config
 
-
 @dataclass
 class ValidationResult:
     valid: bool
@@ -17,7 +16,6 @@ class ValidationResult:
     errors: List[str]
     adjusted_rate: Optional[ExchangeRate] = None
 
-
 @dataclass
 class OutlierDetectionResult:
     is_outlier: bool
@@ -25,7 +23,6 @@ class OutlierDetectionResult:
     value: float
     threshold: float
     details: Dict[str, Any]
-
 
 class RateValidator:
 
@@ -206,7 +203,6 @@ class RateValidator:
             "latest": values[-1],
             "latest_timestamp": history[-1].timestamp.isoformat() if history else None
         }
-
 
 class CrossSourceValidator:
 

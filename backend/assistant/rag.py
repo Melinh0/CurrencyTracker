@@ -9,16 +9,13 @@ from backend.assistant.knowledge import KNOWLEDGE_DOCS
 
 logger = structlog.get_logger()
 
-
 def _normalize(text: str) -> str:
     text = unicodedata.normalize("NFD", text or "")
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")
     return text.lower().strip()
 
-
 def _tokenize(text: str) -> List[str]:
     return re.findall(r"[a-z0-9]+", _normalize(text))
-
 
 def _split_chunks(text: str, max_len: int = 700) -> List[str]:
     paragraphs = [p.strip() for p in re.split(r"\n+", text) if p.strip()]
@@ -38,7 +35,6 @@ def _split_chunks(text: str, max_len: int = 700) -> List[str]:
         if current:
             chunks.append(current.strip())
     return chunks or [text]
-
 
 class RAGIndex:
     def __init__(self, top_k: Optional[int] = None, min_score: Optional[float] = None):
@@ -138,9 +134,7 @@ class RAGIndex:
             "backend": self._backend,
         }
 
-
 _rag: Optional[RAGIndex] = None
-
 
 def get_rag() -> RAGIndex:
     global _rag

@@ -13,7 +13,6 @@ from backend.config.settings import get_settings
 
 logger = structlog.get_logger()
 
-
 class AlertsScheduler:
 
     def __init__(self):
@@ -186,7 +185,6 @@ class AlertsScheduler:
     async def _send_webhook(self, alert: Alert, rate: Decimal, condition: str):
         logger.info("Webhook notification sent", alert=alert.name)
 
-
 async def main():
     settings = get_settings()
 
@@ -213,7 +211,6 @@ async def main():
         pass
     finally:
         await scheduler.stop()
-
 
 if __name__ == "__main__":
     asyncio.run(main())

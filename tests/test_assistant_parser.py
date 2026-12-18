@@ -1,6 +1,5 @@
 from backend.assistant.chat import parse_message, parse_number_pt
 
-
 class TestParseNumberPt:
     def test_milhar_com_decimal(self):
         assert parse_number_pt("1.000,50") == 1000.50
@@ -13,7 +12,6 @@ class TestParseNumberPt:
 
     def test_milhar_simples(self):
         assert parse_number_pt("2.000") == 2000.0
-
 
 class TestParseMessage:
     def test_simulacao_valor_em_reais(self):

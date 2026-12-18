@@ -7,7 +7,9 @@ from typing import Any, Dict, Optional
 import structlog
 
 from backend.api.routes.predictions import _statistical_forecast
+from backend.assistant.context_cache import build_chat_context, news_snapshot
 from backend.assistant.llm import llm as local_llm
+from backend.assistant.planner import build_investment_plan, plan_reply
 from backend.assistant.rag import get_rag
 from backend.config.settings import get_currency_config, get_settings
 from backend.storage.repository import RateRepository
@@ -35,12 +37,10 @@ _EXTRA_ALIASES = {
     "real": "BRL", "reais": "BRL", "brl": "BRL",
 }
 
-
 def _normalize(text: str) -> str:
     text = unicodedata.normalize("NFD", text)
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")
     return text.lower().strip()
-
 
 def _build_alias_map() -> Dict[str, str]:
     aliases = dict(_EXTRA_ALIASES)
@@ -56,11 +56,9 @@ def _build_alias_map() -> Dict[str, str]:
         logger.warning("assistant: não foi possível carregar currencies.yaml", error=str(e))
     return aliases
 
-
 ALIASES = _build_alias_map()
 
 _NUM = r"\d+(?:[.,]\d+)?(?:\.\d{3})*(?:,\d+)?|\d+(?:,\d+)?"
-
 
 def parse_number_pt(raw: str) -> float:
     raw = raw.strip()
@@ -72,11 +70,9 @@ def parse_number_pt(raw: str) -> float:
             raw = raw.replace(".", "")
     return float(raw)
 
-
 def _quote_alias_pattern(quote: str) -> str:
     q_aliases = [a for a, c in ALIASES.items() if c == quote]
     return "|".join(re.escape(a) for a in q_aliases)
-
 
 def _find_currency(text: str, base: str = "BRL") -> Optional[str]:
     norm = _normalize(text)
@@ -89,7 +85,6 @@ def _find_currency(text: str, base: str = "BRL") -> Optional[str]:
             matches.append(code)
     non_base = [m for m in matches if m != base.upper()]
     return (non_base or matches or [None])[0]
-
 
 def _find_amount(text: str, quote: Optional[str]) -> tuple:
     norm = _normalize(text)
@@ -108,7 +103,6 @@ def _find_amount(text: str, quote: Optional[str]) -> tuple:
         if m:
             return parse_number_pt(m.group(1)), False
     return None, False
-
 
 def _find_horizon(text: str) -> Optional[int]:
     norm = _normalize(text)
@@ -129,7 +123,6 @@ def _find_horizon(text: str) -> Optional[int]:
         return 1
     return None
 
-
 @dataclass
 class ParsedMessage:
     intent: str
@@ -138,7 +131,6 @@ class ParsedMessage:
     amount_in_quote: bool = False
     horizon_days: Optional[int] = None
     raw: str = ""
-
 
 _SIMULATE_RE = re.compile(
     r"\b(compr\w+|simul\w+|invest\w+|vale a pena|quanto (?:eu )?vou ter|"
@@ -160,7 +152,15 @@ _INVEST_QUESTION_RE = re.compile(
     r"investimento\s+(passivo|em|com|de|para)|op[cç][oõ]es de invest|"
     r"onde invest|como invest|posso (ter|receber|ganhar|aplicar)|existe[m]? .*invest)"
 )
-
+_PLAN_RE = re.compile(
+    r"\b(planej\w+|plano|montar (um )?(plano|carteira)|organizar (minhas|as) (finan\w+|moedas)|"
+    r"o que fa[çc]o com|come[çc]ar a invest|pouco dinheiro|micro-?invest\w*|"
+    r"aplicar\s+\d|investir\s+\d)\b"
+)
+_NEWS_RE = re.compile(
+    r"\b(not[íi]cia|not[íi]cias|novidade|novidades|mercado hoje|aconteceu|manchete|"
+    r"o que est[áa] acontecendo|andamento do mercado)\b"
+)
 
 def parse_message(message: str, context: Optional[Dict[str, Any]] = None) -> ParsedMessage:
     text = message or ""
@@ -173,7 +173,11 @@ def parse_message(message: str, context: Optional[Dict[str, Any]] = None) -> Par
     ctx_quote = (context or {}).get("quote")
     ctx_amount = (context or {}).get("amount")
 
-    if _INVEST_QUESTION_RE.search(norm):
+    if _PLAN_RE.search(norm):
+        intent = "plan"
+    elif _NEWS_RE.search(norm):
+        intent = "news"
+    elif _INVEST_QUESTION_RE.search(norm):
         intent = "investments"
     elif _SIMULATE_RE.search(norm) or (amount is not None and quote):
         intent = "simulate"
@@ -211,9 +215,7 @@ def parse_message(message: str, context: Optional[Dict[str, Any]] = None) -> Par
         raw=text,
     )
 
-
 VERDICT_THRESHOLD_PCT = 0.5
-
 
 async def _get_current_rate(repo: RateRepository, base: str, quote: str) -> Optional[float]:
     end = datetime.utcnow()
@@ -224,19 +226,15 @@ async def _get_current_rate(repo: RateRepository, base: str, quote: str) -> Opti
     latest = max(rates, key=lambda r: r.rate_timestamp)
     return float(latest.rate)
 
-
 def _fmt_brl(value: float) -> str:
     return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-
 
 def _fmt_num(value: float, decimals: int = 4) -> str:
     s = f"{value:,.{decimals}f}"
     return s.replace(",", "X").replace(".", ",").replace("X", ".")
 
-
 def _fmt_pct(value: float) -> str:
     return f"{value:+.2f}%".replace(".", ",")
-
 
 async def build_simulation(
     repo: RateRepository,
@@ -321,7 +319,6 @@ async def build_simulation(
         },
     }
 
-
 def _simulation_reply(sim: Dict[str, Any]) -> str:
     base, quote = sim["base"], sim["quote"]
     f = sim["final"]
@@ -352,7 +349,6 @@ def _simulation_reply(sim: Dict[str, Any]) -> str:
         f"{_fmt_brl(f['future_value_upper'])}."
     )
 
-
 def _investments_reply(profile: Dict[str, Any]) -> str:
     lines = [f"Opções de renda passiva em {profile['currency']}:"]
     for item in profile["instruments"]:
@@ -362,7 +358,6 @@ def _investments_reply(profile: Dict[str, Any]) -> str:
         )
     lines.append("Veja a página Renda Passiva para comparar e simular.")
     return "\n".join(lines)
-
 
 def _prediction_reply(base: str, quote: str, forecast: Dict[str, Any]) -> str:
     preds = forecast["predictions"]
@@ -376,7 +371,6 @@ def _prediction_reply(base: str, quote: str, forecast: Dict[str, Any]) -> str:
         f"Quer simular um valor nesse cenário?"
     )
 
-
 _HELP_TEXT = (
     "Posso ajudar com câmbio. Experimente:\n"
     "• \"Comprei R$ 1.000 em dólar. Vai valorizar em 7 dias?\"\n"
@@ -385,7 +379,6 @@ _HELP_TEXT = (
     "• \"Renda passiva em euro\"\n"
     "Depois de uma simulação, diga \"e em 30 dias?\" para mudar o horizonte."
 )
-
 
 async def _live_context(repo: RateRepository, base: str) -> str:
     lines = []
@@ -406,18 +399,43 @@ async def _live_context(repo: RateRepository, base: str) -> str:
             pass
     return "\n".join(lines)
 
+_DECISION_HINTS = (
+    "risco", "câmbio", "cambio", "manter saldo", "rendimento", "investir",
+    "moeda estrangeira", "conversão", "conversao",
+)
+
+def _pick_decision_hit(hits: list) -> list:
+    for hit in hits:
+        text = _normalize(hit.get("title", "") + " " + hit.get("text", ""))
+        if any(h in text for h in _DECISION_HINTS):
+            return [hit]
+    return hits[:1]
 
 def _rag_direct_reply(hits: list) -> str:
     parts = [hits[0]["text"]]
     parts.append("Posso simular um valor ou projetar uma moeda, se quiser.")
     return "\n".join(parts)
 
-
 _NUM_RE = re.compile(r"\d+(?:[.,]\d+)+")
 _FUTURE_CLAIM_RE = re.compile(
-    r"\b(vai (subir|cair|disparar|explodir|bater|chegar)|vai bater|vai chegar|bate\s+\d)", re.IGNORECASE
+    r"\b(vai (subir|cair|disparar|explodir|bater|chegar|valorizar|desvalorizar|cair)|"
+    r"cen[áa]rio de (alta|baixa|valoriza\w+|desvaloriza\w+)|"
+    r"est[áa] em (alta|queda|baixa|movimento)|est[áa] se movendo|"
+    r"mercado (est[áa] )?(em alta|em queda|se movendo)|"
+    r"vai bater|vai chegar|bate\s+\d)",
+    re.IGNORECASE,
 )
-
+_DIRECT_ADVICE_RE = re.compile(
+    r"\b(é melhor|e melhor|melhor (trazer|comprar|vender|manter|esperar|sacar)|"
+    r"deveria (trazer|comprar|vender|manter|esperar)|recomendo (trazer|comprar|vender|manter|esperar))",
+    re.IGNORECASE,
+)
+_DECISION_RE = re.compile(
+    r"\b(devo (trazer|manter|vender|sacar|esperar|comprar)|vale a pena (trazer|manter|vender|esperar)|"
+    r"dinheiro guardado|guardado em|guardando|trazer para o brasil|manter (l[áa]|no exterior)|"
+    r"sacar (meu|minhas)|vender (meu|minhas) (d[óo]lar|euro|moeda))",
+    re.IGNORECASE,
+)
 
 def _llm_reply_grounded(reply: str, message: str, extra_context: str) -> bool:
     if not reply:
@@ -428,8 +446,9 @@ def _llm_reply_grounded(reply: str, message: str, extra_context: str) -> bool:
             return False
     if _FUTURE_CLAIM_RE.search(reply):
         return False
+    if _DIRECT_ADVICE_RE.search(reply):
+        return False
     return True
-
 
 async def _load_history(repo: RateRepository, session_id: Optional[str]) -> list:
     if not session_id:
@@ -444,7 +463,6 @@ async def _load_history(repo: RateRepository, session_id: Optional[str]) -> list
     except Exception as e:
         logger.warning("assistant: não foi possível ler histórico da sessão", error=str(e))
         return []
-
 
 async def handle_chat(
     message: str,
@@ -463,6 +481,46 @@ async def handle_chat(
     ]
 
     try:
+        if parsed.intent == "plan":
+            plan_currency = parsed.quote or (context or {}).get("quote") or "BRL"
+            plan_amount = parsed.amount or (context or {}).get("amount") or 0
+            if not plan_amount or plan_amount <= 0:
+                return {
+                    "reply": "Quanto você quer investir? Ex.: \"plano com 1 euro\" ou \"plano com 50 reais\".",
+                    "intent": "plan",
+                    "suggestions": ["Plano com 1 euro", "Plano com 1 dólar", "Plano com 50 reais"],
+                }
+            horizon = parsed.horizon_days or 90
+            plan = await build_investment_plan(repo, plan_currency, plan_amount, horizon)
+            return {
+                "reply": plan_reply(plan),
+                "intent": "plan",
+                "plan": {
+                    "currency": plan.currency,
+                    "amount": plan.amount,
+                    "horizon_days": plan.horizon_days,
+                    "steps": plan.steps,
+                    "ranked_options": plan.ranked_options,
+                    "projection": plan.projection,
+                    "notes": plan.notes,
+                    "disclaimer": plan.disclaimer,
+                },
+                "context": {"quote": plan.currency, "amount": plan.amount},
+                "suggestions": [
+                    f"Simular R$ 1.000 em {plan.currency} para 30 dias",
+                    "Plano com 1 dólar",
+                    "Ajuda",
+                ],
+            }
+
+        if parsed.intent == "news":
+            snapshot = await news_snapshot(repo, parsed.quote)
+            return {
+                "reply": snapshot,
+                "intent": "news",
+                "suggestions": ["Previsão do dólar para 7 dias", "Plano com 50 reais", "Ajuda"],
+            }
+
         if parsed.intent == "investments":
             from backend.config.investments import get_profile as get_investment_profile
 
@@ -577,8 +635,16 @@ async def handle_chat(
             rag = get_rag()
             hits = rag.retrieve(message)
             rag_context = rag.context_for(message)
-            live = await _live_context(repo, base)
+            live = await build_chat_context(repo, message, parsed.quote)
             extra_context = "\n\n".join(part for part in (rag_context, live) if part)
+            if _DECISION_RE.search(message or "") and hits and hits[0]["score"] >= rag.min_score:
+                chosen = _pick_decision_hit(hits)
+                return {
+                    "reply": _rag_direct_reply(chosen),
+                    "intent": parsed.intent,
+                    "suggestions": suggestions,
+                    "sources": [h["title"] for h in chosen],
+                }
             history = await _load_history(repo, session_id)
             llm_reply = await local_llm.complete(message, extra_context=extra_context, history=history)
             if llm_reply and _llm_reply_grounded(llm_reply, message, extra_context):

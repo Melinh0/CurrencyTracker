@@ -19,7 +19,6 @@ router = APIRouter(prefix="/predictions", tags=["Predictions"])
 
 logger = structlog.get_logger()
 
-
 @router.post(
     "/predict",
     response_model=PredictionResponse,
@@ -78,7 +77,6 @@ async def generate_prediction(
             detail=f"Prediction failed: {str(e)}"
         )
 
-
 @router.post(
     "/predict/batch",
     response_model=dict,
@@ -101,7 +99,6 @@ async def generate_batch_predictions(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Batch prediction failed: {str(e)}"
         )
-
 
 @router.get(
     "/latest/{quote}",
@@ -145,8 +142,6 @@ async def get_latest_prediction(
         generated_at=result["prediction_timestamp"]
     )
 
-
-
 @router.post(
     "/train",
     response_model=TrainingResponse,
@@ -179,7 +174,6 @@ async def train_model(
         timestamp=datetime.utcnow().isoformat()
     )
 
-
 async def _train_model_task(
     target_currency: str,
     base_currency: str,
@@ -203,7 +197,6 @@ async def _train_model_task(
     except Exception as e:
         print(f"Training failed for {target_currency}: {e}")
 
-
 @router.get(
     "/models",
     response_model=List[ModelResponse],
@@ -216,7 +209,6 @@ async def list_models(
 ):
     models = await repo.get_models_for_currency(target_currency)
     return [ModelResponse.model_validate(m) for m in models]
-
 
 @router.get(
     "/models/active/{quote}",
@@ -239,21 +231,16 @@ async def get_active_model(
 
     return ModelResponse.model_validate(model)
 
-
 from datetime import datetime, timedelta
-
-
 
 import numpy as np
 from pydantic import BaseModel as _PydanticBaseModel
-
 
 class FrontendPredictionRequest(_PydanticBaseModel):
     base_currency: str = "BRL"
     quote_currency: str
     horizon_days: int = 7
     model_type: Optional[str] = "auto"
-
 
 def series_daily_volatility(y: np.ndarray) -> float:
     if len(y) >= 6:
@@ -264,7 +251,6 @@ def series_daily_volatility(y: np.ndarray) -> float:
     else:
         vol = 0.006
     return max(vol, 0.002)
-
 
 def trend_reversion_forecast(y: np.ndarray, horizon_days: int) -> np.ndarray:
     n = len(y)
@@ -292,7 +278,6 @@ def trend_reversion_forecast(y: np.ndarray, horizon_days: int) -> np.ndarray:
         pred = trend_now + global_slope * h + deviation * (phi_reversion ** h) + momentum * cumulative
         out.append(pred)
     return np.array(out, dtype=float)
-
 
 async def _statistical_forecast(
     repo: RateRepository,
@@ -359,7 +344,6 @@ async def _statistical_forecast(
         "generated_at": datetime.utcnow().isoformat(),
     }
 
-
 @router.get(
     "/{base}/{quote}",
     summary="Get prediction for a pair (path params)",
@@ -399,7 +383,6 @@ async def get_prediction_by_path(
     fallback["used_fallback"] = True
     return fallback
 
-
 def _normalize_model_prediction(result: Dict[str, Any]) -> Dict[str, Any]:
     model_label = str(result.get("model") or "ml")
     resolved_type = model_label.split("_", 1)[-1] if "_" in model_label else model_label
@@ -415,7 +398,6 @@ def _normalize_model_prediction(result: Dict[str, Any]) -> Dict[str, Any]:
         "predictions": result["predictions"],
         "generated_at": result["generated_at"],
     }
-
 
 @router.post(
     "",

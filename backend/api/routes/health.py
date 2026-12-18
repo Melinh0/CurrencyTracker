@@ -11,7 +11,6 @@ from backend.config.settings import get_settings
 
 router = APIRouter(prefix="/health", tags=["Health"])
 
-
 @router.get(
     "/",
     response_model=HealthResponse,
@@ -52,7 +51,6 @@ async def health_check(
         services=services
     )
 
-
 @router.get(
     "/live",
     summary="Liveness probe",
@@ -60,7 +58,6 @@ async def health_check(
 )
 async def liveness():
     return {"status": "alive"}
-
 
 @router.get(
     "/ready",

@@ -6,7 +6,6 @@ from datetime import datetime
 
 from .base import BaseSource, ExchangeRate, CollectionResult, RateType
 
-
 class AwesomeAPISource(BaseSource):
 
     def __init__(self, api_key: str = "", timeout: float = 30.0):

@@ -113,7 +113,6 @@ ASSETS: List[Dict[str, Any]] = [
 
 SUPPORTED_CURRENCIES = sorted({a["currency"] for a in ASSETS})
 
-
 def assets_for(currency: str) -> List[Dict[str, Any]]:
     code = (currency or "").upper()
     return [a for a in ASSETS if a["currency"] == code]

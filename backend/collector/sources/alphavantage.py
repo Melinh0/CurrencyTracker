@@ -7,14 +7,12 @@ from enum import Enum
 
 from .base import BaseSource, ExchangeRate, CollectionResult, RateType
 
-
 class AVFunction(str, Enum):
     CURRENCY_EXCHANGE_RATE = "CURRENCY_EXCHANGE_RATE"
     FX_DAILY = "FX_DAILY"
     FX_WEEKLY = "FX_WEEKLY"
     FX_MONTHLY = "FX_MONTHLY"
     FX_INTRADAY = "FX_INTRADAY"
-
 
 class AlphaVantageSource(BaseSource):
 

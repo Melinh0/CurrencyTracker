@@ -1,4 +1,3 @@
-"""Base de conhecimento do assistente (documentos em pt-BR usados pelo RAG)."""
 
 from typing import Any, Dict, List
 
@@ -119,8 +118,11 @@ KNOWLEDGE_DOCS: List[Dict[str, Any]] = [
             "Ao investir em moeda estrangeira, a variação do câmbio costuma ser maior que o rendimento "
             "do título: se o real desvaloriza, o valor em reais sobe; se o real valoriza, o valor em "
             "reais pode cair mesmo com o rendimento. Por isso só faz sentido manter saldo em outra moeda "
-            "se você tem despesas naquela moeda ou pretende usar aquele dinheiro no exterior. A página "
-            "de Renda Passiva é informativa e não é recomendação de investimento."
+            "se você tem despesas naquela moeda ou pretende usar aquele dinheiro no exterior. "
+            "Se você tem dinheiro guardado em euro ou dólar e está em dúvida se deve trazer para o Brasil, "
+            "compare o rendimento da renda fixa brasileira (CDI) com o da moeda guardada e a variação do "
+            "câmbio projetada pelo modelo: simule a conversão para reais antes de decidir. "
+            "A página de Renda Passiva é informativa e não é recomendação de investimento."
         ),
     },
     {

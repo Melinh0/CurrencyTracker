@@ -61,6 +61,12 @@ class TestAssistantRag:
             "A tendência projetada pelo modelo é de valorização, então o euro vai subir em 30 dias.",
             "pergunta", ctx,
         )
+        assert not _llm_reply_grounded(
+            "O euro está em alta, é melhor trazer para o Brasil.", "pergunta", ctx,
+        )
+        assert not _llm_reply_grounded(
+            "O mercado está se movendo para o dólar, que está em queda.", "pergunta", ctx,
+        )
         assert not _llm_reply_grounded("", "pergunta", ctx)
 
     def test_prediction_confidence_band_widens_with_level(self, client):

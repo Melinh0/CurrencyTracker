@@ -11,7 +11,6 @@ from backend.api.dependencies import get_rate_repo, get_influxdb
 
 router = APIRouter(prefix="/rates", tags=["Exchange Rates"])
 
-
 @router.get(
     "/latest",
     response_model=List[ExchangeRateLatest],
@@ -47,7 +46,6 @@ async def get_latest_rates(
         ))
 
     return result
-
 
 @router.get(
     "/latest/{quote}",
@@ -87,7 +85,6 @@ async def get_latest_rate(
         source=source_name,
         timestamp=rate.rate_timestamp
     )
-
 
 @router.post(
     "/history",
@@ -131,7 +128,6 @@ async def get_rates_history(
 
     return result
 
-
 @router.get(
     "/statistics/{quote}",
     response_model=RateStatistics,
@@ -154,7 +150,6 @@ async def get_rate_statistics(
         )
 
     return RateStatistics(**stats)
-
 
 @router.get(
     "/statistics/influx/{quote}",
@@ -179,10 +174,7 @@ async def get_rate_statistics_influx(
 
     return RateStatistics(**stats)
 
-
 from datetime import timedelta
-
-
 
 @router.get(
     "/{base}/latest",
@@ -213,7 +205,6 @@ async def get_latest_rates_by_base(
             timestamp=r.rate_timestamp,
         ))
     return result
-
 
 @router.get(
     "/{base}/{quote}/history",
@@ -256,7 +247,6 @@ async def get_history_by_path(
         ))
     return result
 
-
 @router.get(
     "/{base}/{quote}/statistics",
     response_model=RateStatistics,
@@ -275,7 +265,6 @@ async def get_statistics_by_path(
             detail=f"No data for {base}/{quote} in the last {days} days"
         )
     return RateStatistics(**stats)
-
 
 @router.post(
     "/collect",

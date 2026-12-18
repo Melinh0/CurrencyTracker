@@ -10,13 +10,13 @@ import structlog
 
 from backend.storage.models import (
     Base, Currency, DataSource, ExchangeRate, ModelRegistry,
-    Prediction, Alert, AlertHistory, ChatMessage, RateTypeEnum, AssetQuote
+    Prediction, Alert, AlertHistory, ChatMessage, RateTypeEnum, AssetQuote,
+    CrawlDocument
 )
 from backend.collector.sources import ExchangeRate as CollectorExchangeRate
 from backend.config.settings import get_settings
 
 logger = structlog.get_logger()
-
 
 class RateRepository:
 
@@ -65,7 +65,6 @@ class RateRepository:
             self._engine = None
             self._session_factory = None
 
-
     async def upsert_currency(self, code: str, name: str, **kwargs) -> Currency:
         async with self.session() as session:
             stmt = select(Currency).where(Currency.code == code.upper())
@@ -108,7 +107,6 @@ class RateRepository:
             currencies[code] = currency
         return currencies
 
-
     async def upsert_source(self, name: str, display_name: str, **kwargs) -> DataSource:
         async with self.session() as session:
             stmt = select(DataSource).where(DataSource.name == name)
@@ -138,7 +136,6 @@ class RateRepository:
             stmt = select(DataSource).where(DataSource.is_active == True).order_by(DataSource.priority.desc())
             result = await session.execute(stmt)
             return list(result.scalars().all())
-
 
     async def save_rate(self, rate: CollectorExchangeRate) -> ExchangeRate:
         async with self.session() as session:
@@ -413,6 +410,34 @@ class RateRepository:
             result = await session.execute(stmt)
             return int(result.scalar_one())
 
+    async def save_crawl_document(self, document: CrawlDocument) -> CrawlDocument:
+        async with self.session() as session:
+            session.add(document)
+            await session.flush()
+            await session.refresh(document)
+            return document
+
+    async def get_crawl_documents(
+        self,
+        symbol: Optional[str] = None,
+        hours: int = 72,
+        limit: int = 20,
+    ) -> List[CrawlDocument]:
+        async with self.session() as session:
+            start = datetime.utcnow() - timedelta(hours=hours)
+            stmt = select(CrawlDocument).where(CrawlDocument.collected_at >= start)
+            if symbol:
+                stmt = stmt.where(CrawlDocument.symbol == symbol)
+            stmt = stmt.order_by(desc(CrawlDocument.published_at)).limit(limit)
+            result = await session.execute(stmt)
+            return list(result.scalars().all())
+
+    async def count_crawl_documents(self) -> int:
+        async with self.session() as session:
+            stmt = select(func.count(CrawlDocument.id))
+            result = await session.execute(stmt)
+            return int(result.scalar_one())
+
     async def get_statistics(
         self,
         base: str,
@@ -460,7 +485,6 @@ class RateRepository:
                 "stddev_rate": float(row.stddev_rate) if row.stddev_rate else None,
                 "avg_spread": float(row.avg_spread) if row.avg_spread else None,
             }
-
 
     async def save_model(self, model: ModelRegistry) -> ModelRegistry:
         async with self.session() as session:
@@ -512,7 +536,6 @@ class RateRepository:
 
             result = await session.execute(stmt)
             return list(result.scalars().all())
-
 
     async def save_chat_message(
         self,
@@ -589,7 +612,6 @@ class RateRepository:
             stmt = stmt.order_by(desc(Prediction.prediction_timestamp)).limit(limit)
             result = await session.execute(stmt)
             return list(result.scalars().all())
-
 
     async def save_alert(self, alert: Alert) -> Alert:
         async with self.session() as session:
@@ -678,7 +700,6 @@ class RateRepository:
             alert.updated_at = datetime.utcnow()
             await session.flush()
             return alert
-
 
     async def get_all_models(self, target_currency: Optional[str] = None) -> List[ModelRegistry]:
         async with self.session() as session:

@@ -11,14 +11,12 @@ import enum
 
 Base = declarative_base()
 
-
 class RateTypeEnum(str, enum.Enum):
     COMMERCIAL = "commercial"
     TOURISM = "tourism"
     OFFICIAL = "official"
     PARALLEL = "parallel"
     CRYPTO = "crypto"
-
 
 class Currency(Base):
     __tablename__ = "currencies"
@@ -43,7 +41,6 @@ class Currency(Base):
     def __repr__(self):
         return f"<Currency(code={self.code}, name={self.name})>"
 
-
 class DataSource(Base):
     __tablename__ = "data_sources"
 
@@ -63,7 +60,6 @@ class DataSource(Base):
 
     def __repr__(self):
         return f"<DataSource(name={self.name})>"
-
 
 class ExchangeRate(Base):
     __tablename__ = "exchange_rates"
@@ -99,7 +95,6 @@ class ExchangeRate(Base):
 
     def __repr__(self):
         return f"<ExchangeRate(base={self.base_currency_id}, quote={self.quote_currency_id}, rate={self.rate})>"
-
 
 class ModelRegistry(Base):
     __tablename__ = "model_registry"
@@ -140,7 +135,6 @@ class ModelRegistry(Base):
     def __repr__(self):
         return f"<ModelRegistry(name={self.name}, version={self.version}, type={self.model_type})>"
 
-
 class Prediction(Base):
     __tablename__ = "predictions"
 
@@ -174,7 +168,6 @@ class Prediction(Base):
     def __repr__(self):
         return f"<Prediction(model={self.model_id}, pair={self.base_currency_id}/{self.quote_currency_id}, rate={self.predicted_rate})>"
 
-
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
 
@@ -188,7 +181,6 @@ class ChatMessage(Base):
 
     def __repr__(self):
         return f"<ChatMessage(role={self.role}, intent={self.intent})>"
-
 
 class AssetQuote(Base):
     __tablename__ = "asset_quotes"
@@ -205,6 +197,21 @@ class AssetQuote(Base):
     def __repr__(self):
         return f"<AssetQuote(asset={self.asset_id}, price={self.price})>"
 
+class CrawlDocument(Base):
+    __tablename__ = "crawl_documents"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    uuid = Column(UUID(as_uuid=True), default=uuid.uuid4, unique=True, nullable=False, index=True)
+    source = Column(String(60), nullable=False, index=True)
+    symbol = Column(String(20), index=True)
+    title = Column(String(300), nullable=False)
+    url = Column(String(500))
+    summary = Column(Text)
+    published_at = Column(DateTime, index=True)
+    collected_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+    def __repr__(self):
+        return f"<CrawlDocument(source={self.source}, title={self.title})>"
 
 class Alert(Base):
     __tablename__ = "alerts"
@@ -240,7 +247,6 @@ class Alert(Base):
 
     def __repr__(self):
         return f"<Alert(name={self.name}, pair={self.base_currency_id}/{self.quote_currency_id})>"
-
 
 class AlertHistory(Base):
     __tablename__ = "alert_history"

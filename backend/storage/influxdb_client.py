@@ -10,7 +10,6 @@ from backend.config.settings import get_settings
 
 logger = structlog.get_logger()
 
-
 class InfluxDBClient:
 
     def __init__(
@@ -88,7 +87,6 @@ class InfluxDBClient:
     def _ensure_connected(self):
         if not self._connected:
             raise RuntimeError("InfluxDB not connected. Call connect() first.")
-
 
     async def write_rate(self, rate: ExchangeRate):
         self._ensure_connected()
@@ -189,7 +187,6 @@ class InfluxDBClient:
     async def flush(self):
         if self._write_api:
             self._write_api.flush()
-
 
     async def query_rates(
         self,
@@ -352,7 +349,6 @@ class InfluxDBClient:
                 continue
             correlations[f"{base}/{quote}"] = 0.0
         return correlations
-
 
     async def health_check(self) -> bool:
         try:

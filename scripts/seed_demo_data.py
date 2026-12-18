@@ -23,7 +23,6 @@ VOLATILITY = {
 
 DAYS = 365
 
-
 async def main():
     random.seed(42)
     settings = get_settings()
@@ -119,7 +118,6 @@ async def main():
 
     await repo.close()
     print("Seed concluído!")
-
 
 if __name__ == "__main__":
     asyncio.run(main())

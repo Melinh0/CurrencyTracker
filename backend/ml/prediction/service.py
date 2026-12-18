@@ -16,11 +16,9 @@ from backend.config.settings import get_settings
 
 logger = structlog.get_logger()
 
-
 def z_score_for(confidence_level: float) -> float:
     cl = min(max(float(confidence_level), 0.5), 0.999)
     return NormalDist().inv_cdf(0.5 + cl / 2.0)
-
 
 def daily_volatility(df: Optional[pd.DataFrame]) -> float:
     if df is None or len(df) <= 5 or "rate" not in df.columns:
@@ -34,7 +32,6 @@ def daily_volatility(df: Optional[pd.DataFrame]) -> float:
     except Exception:
         return 0.006
 
-
 def compute_interval(
     predicted_rate: float,
     vol: float,
@@ -44,7 +41,6 @@ def compute_interval(
     z = z_score_for(confidence_level)
     margin = abs(predicted_rate) * max(vol, 0.002) * math.sqrt(max(day, 1)) * z
     return predicted_rate - margin, predicted_rate + margin
-
 
 class PredictionService:
 
@@ -354,6 +350,5 @@ class PredictionService:
                 )
             except Exception as e:
                 logger.warning("InfluxDB mirror skipped", error=str(e))
-
 
 prediction_service = PredictionService()

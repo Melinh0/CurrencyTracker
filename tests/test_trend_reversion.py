@@ -2,7 +2,6 @@ import numpy as np
 
 from backend.api.routes.predictions import trend_reversion_forecast
 
-
 class TestTrendReversionForecast:
     def test_recovers_after_drop_below_long_term_trend(self):
         x = np.arange(370, dtype=float)

@@ -17,7 +17,6 @@ _HEADERS = {
                   "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 }
 
-
 async def fetch_yahoo_price(client: httpx.AsyncClient, symbol: str) -> Optional[Tuple[float, datetime]]:
     resp = await client.get(
         YAHOO_CHART_URL.format(symbol=symbol),
@@ -41,7 +40,6 @@ async def fetch_yahoo_price(client: httpx.AsyncClient, symbol: str) -> Optional[
     ts = datetime.utcfromtimestamp(ts_epoch) if ts_epoch else datetime.utcnow()
     return float(price), ts
 
-
 async def fetch_prices(symbols: List[str]) -> Dict[str, Tuple[float, datetime]]:
     out: Dict[str, Tuple[float, datetime]] = {}
     async with httpx.AsyncClient(timeout=25, follow_redirects=True, headers=_HEADERS) as client:
@@ -54,7 +52,6 @@ async def fetch_prices(symbols: List[str]) -> Dict[str, Tuple[float, datetime]]:
             if result:
                 out[symbol.upper()] = result
     return out
-
 
 async def collect_asset_quotes(repo: RateRepository) -> int:
     tickers = [a["ticker"] for a in ASSETS if a.get("ticker")]
