@@ -222,12 +222,13 @@ export type ChatResponse = {
   sources?: string[]
 }
 
-export type RiskLevel = 'zero' | 'baixo'
+export type RiskLevel = 'zero' | 'baixo' | 'moderado'
 
 export type PassiveInstrument = {
   id: string
   name: string
   issuer: string
+  kind: string
   risk: RiskLevel
   yield_basis: string
   reference_yield_pct: number
@@ -235,6 +236,7 @@ export type PassiveInstrument = {
   daily_accrual: boolean
   minimum: string
   access: string
+  where: string
   notes: string
 }
 
@@ -292,6 +294,37 @@ async function simulateInvestment(params: {
   const response = await axiosInstance.get<SimulationResult>(
     `investments/${params.currency}/simulate`,
     { params: { instrument_id: params.instrument_id, amount: params.amount, days: params.days } }
+  )
+  return response.data
+}
+
+export type CompareItem = {
+  instrument_id: string
+  instrument_name: string
+  risk: RiskLevel
+  kind: string
+  reference_yield_pct: number
+  final_value: number
+  gain: number
+  effective_pct: number
+  annual_pct: number
+  daily_accrual: number
+  final_value_brl?: number | null
+  gain_brl?: number | null
+}
+
+export type CompareResult = {
+  currency: string
+  amount: number
+  days: number
+  rate_to_brl?: number | null
+  items: CompareItem[]
+}
+
+async function compareInvestment(params: { currency: string; amount: number; days: number }) {
+  const response = await axiosInstance.get<CompareResult>(
+    `investments/${params.currency}/compare`,
+    { params: { amount: params.amount, days: params.days } }
   )
   return response.data
 }
@@ -528,6 +561,7 @@ type ApiClient = {
   getInvestmentSummaries: typeof getInvestmentSummaries
   getInvestmentProfile: typeof getInvestmentProfile
   simulateInvestment: typeof simulateInvestment
+  compareInvestment: typeof compareInvestment
   getOpportunities: typeof getOpportunities
 }
 
@@ -557,6 +591,7 @@ export const api: AxiosInstance & ApiClient = Object.assign(axiosInstance, {
   getInvestmentSummaries,
   getInvestmentProfile,
   simulateInvestment,
+  compareInvestment,
   getOpportunities,
 })
 
@@ -586,5 +621,6 @@ export const apiClient: ApiClient = {
   getInvestmentSummaries,
   getInvestmentProfile,
   simulateInvestment,
+  compareInvestment,
   getOpportunities,
 }
