@@ -160,7 +160,7 @@ export function Investments() {
         </p>
       </div>
 
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+      <div className="-mx-1 flex flex-wrap gap-2 px-1 pb-1">
         {summaries.map(s => {
           const active = s.currency === currency
           return (
